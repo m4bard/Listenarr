@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        7289d8ad10161304ba3b7fa2ef1c1b8ec9234d40
-    base short:  7289d8ad1
-    patches:     792
-    version:     1.10.13+m4bard.792
+    base:        8bd735fe6daa63a39e80f12b97a26838e468dc95
+    base short:  8bd735fe6
+    patches:     794
+    version:     1.10.14+m4bard.794
 
 ## Patches, oldest first
 
@@ -801,6 +801,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     bfe1fd2c1  #-    stack: manifest for ba95cd7b8 plus 789 patches
     ae45c93ec  #-    Merge upstream canary 7289d8ad1 (v1.10.13) into stack
     f2160f311  #-    Merge PR #1222 head 4c081ff84 into stack
+    cd7ca502c  #-    stack: manifest for 7289d8ad1 plus 792 patches
+    7ba1335ee  #-    Merge upstream canary 8bd735fe6 (v1.10.14) into stack
 
 ## How this stack was built
 
@@ -1007,6 +1009,10 @@ to the end-to-end stack script and upstream's new image helpers in the same file
 cleanly. #1222 is then brought to its current head 4c081ff84 (end-to-end fixtures renamed to corpus books, no product
 code). Every other carried PR head is unchanged since the 1.10.12 refresh.
 
+The 1.10.13 refresh ends at its manifest commit, "stack: manifest for 7289d8ad1 plus 792 patches". Upstream canary 1.10.14
+(8bd735fe6) is then merged in with no conflicts: the library import and repair matching rework in the front end, the
+unmatched scan evidence and path metadata parsing changes, and the version bump. No stack file needed a resolution.
+
 ## Known differences from the 1.7.4 stack
 
 - A fresh install stores MaxConcurrentIndexerSearches=0. Rolled back to the 1.7.4 stack, such an install searches
@@ -1026,6 +1032,6 @@ the fork-local #914 at 20261112054145, and #1151 at 20261114004926. Upstream add
 20261029020400 and 1.9.2 (1.8.5, 1.8.6, 1.9.0, 1.9.1 and 1.9.2 add none); 1.10.0 adds 20261119022628_AddAudiobookAddedDate,
 which sorts after every fork migration, so a database on the 1.9.2 stack applies it as the one pending migration. 1.10.6 adds
 20261121052354_AddMonitoringQualityProfile, which also sorts after every fork migration, so a database on the 1.10.5 stack
-applies it as the one pending migration. 1.10.7 to 1.10.13 add none, and neither do the PR heads merged in the 1.10.12
+applies it as the one pending migration. 1.10.7 to 1.10.14 add none, and neither do the PR heads merged in the 1.10.12
 refresh (#1023 and #1151 keep their ids). The history repoint for a database that ran an earlier stack is recomputed
 with this build's upgrade packet.
