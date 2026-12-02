@@ -363,7 +363,7 @@ namespace Listenarr.Infrastructure.Library.Scanning
                     IReadOnlyDictionary<string, PathParsedMetadata>? embeddedTagsByFile = null;
 
                     var groupedFiles = BuildGroupedFilesForFolder(folderFiles, bookFolder, semantics);
-                    if (groupedFiles.Count > 1 && !string.IsNullOrEmpty(ffprobePath))
+                    if (!string.IsNullOrEmpty(ffprobePath))
                     {
                         embeddedTagsByFile = await ReadEmbeddedTagsForFilesAsync(
                             folderFiles,
@@ -371,11 +371,14 @@ namespace Listenarr.Infrastructure.Library.Scanning
                             semantics,
                             enumeration.FileObjectIdentities,
                             token);
-                        groupedFiles = BuildGroupedFilesForFolder(
-                            folderFiles,
-                            bookFolder,
-                            semantics,
-                            embeddedTagsByFile);
+                        if (groupedFiles.Count > 1)
+                        {
+                            groupedFiles = BuildGroupedFilesForFolder(
+                                folderFiles,
+                                bookFolder,
+                                semantics,
+                                embeddedTagsByFile);
+                        }
                     }
 
                     foreach (var files in groupedFiles)
@@ -454,12 +457,14 @@ namespace Listenarr.Infrastructure.Library.Scanning
                             BookFolder = bookFolder,
                             Size = totalSize,
                             FileCount = orderedFiles.Count,
+                            DurationSeconds = GetCompleteDurationSeconds(orderedFiles, embeddedTagsByFile),
                             Title = parsed.Title,
                             Author = parsed.Author,
                             Series = parsed.Series,
                             SeriesNumber = parsed.SeriesNumber,
                             Year = parsed.Year,
                             Narrator = parsed.Narrator,
+                            Narrators = GetKnownNarrators(orderedFiles, embeddedTagsByFile, parsed.Narrator),
                             Description = parsed.Description,
                             CoverPath = parsed.CoverPath,
                             Asin = parsed.Asin,
