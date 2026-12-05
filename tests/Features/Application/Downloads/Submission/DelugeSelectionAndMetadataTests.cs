@@ -18,7 +18,7 @@ namespace Listenarr.Tests.Features.Application.Downloads.Submission
             });
 
             var selector = _provider.GetRequiredService<DownloadClientSelector>();
-            var clientId = await selector.GetAppropriateDownloadClientAsync(isTorrent: true);
+            var clientId = await selector.GetAppropriateDownloadClientAsync(DownloadProtocol.Torrent);
 
             Assert.Equal("deluge-client-1", clientId);
         }
