@@ -85,8 +85,12 @@ namespace Listenarr.Tests.Features.Api.Features.Downloads
         [Fact]
         public async Task RetryBlockedImport_WhenTheDownloadIsBlockedAgainBeforeTheReload_ReturnsConflictAndAddsNoJob()
         {
-            var download = await AddBlockedDownloadAsync("d-blocked-again");
-            var controller = CreateController(afterUnblock: async () =>
+            // The unblock and the reload share one transaction, so a worker can no longer block the download
+            // between them (the next test pins that). It can still do so after the request loaded an
+            // ImportPending download and before the transaction starts, which reaches the same branch.
+            var download = await _downloadRepository.AddAsync(new DownloadBuilder()
+                .WithId("d-blocked-again").WithStatus(DownloadStatus.ImportPending).Build());
+            var controller = CreateController(afterFirstFind: async () =>
             {
                 var worker = (await _downloadRepository.GetByIdAsync(download.Id))!;
                 worker.Blocked("RepeatedFailure", "still failing");
