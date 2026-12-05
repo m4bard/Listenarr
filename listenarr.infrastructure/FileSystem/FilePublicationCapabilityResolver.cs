@@ -85,8 +85,12 @@ internal sealed class FilePublicationCapabilityResolver(
             }
         }
 
+        // The probe asks which filesystem the source file is on, and its no-follow walk refuses a
+        // linked ancestor. A link outside every root was already accepted by the source capability
+        // gate, so probe where the file physically is; otherwise the plan falls back to the
+        // path-only compatibility copy, which refuses the same link and blocks the publication.
         var hardlinkIdentityUnavailable = requestedAction == FileAction.HardlinkCopy
-            && !HardlinkIdentityProbe(source);
+            && !HardlinkIdentityProbe(SymlinkedAncestors.ResolveFileParent(source));
         if (destinationHealth.CanMutateFilesystem
             && !hardlinkIdentityUnavailable
             && (requestedAction != FileAction.Move || sourceCanBeRetired))
