@@ -341,6 +341,12 @@ namespace Listenarr.Infrastructure.Downloads.Processing
                         correlationId, exception.Message, cancellationToken);
                     return;
                 }
+                catch (ApplicationConflictException exception)
+                {
+                    await HandleImportConflictAsync(exception, job, downloadProcessingJobService, historyRepository,
+                        downloadService, download, audiobook, correlationId, cancellationToken);
+                    return;
+                }
 
                 foreach (var result in results)
                 {

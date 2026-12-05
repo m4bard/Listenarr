@@ -3,6 +3,7 @@ using Listenarr.Application.Downloads.Contracts.Repositories;
 using Listenarr.Application.Downloads.Submission;
 using Listenarr.Domain.Downloads;
 using Listenarr.Infrastructure.Downloads.Monitoring;
+using Listenarr.Infrastructure.Downloads.Processing;
 
 namespace Listenarr.FakeProviders.Routes;
 
@@ -16,6 +17,18 @@ internal static class DownloadScenarioEndpoints
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("/api/v1/test/downloads");
+        // Fixed paths in the isolated E2E filesystem; never included in the production host.
+        routes.MapGet("/media", () => Results.File("/e2e/deluge-source.wav", "audio/wav", enableRangeProcessing: true));
+        routes.MapPost("/media-reference", async (IDownloadReferenceService references, CancellationToken ct) =>
+        {
+            var bytes = await File.ReadAllBytesAsync("/e2e/deluge-fixture.torrent", ct);
+            var source = new DownloadSourceDescriptor(null, null, DownloadProtocol.Torrent,
+                [new DownloadSourceLocator(DownloadSourceLocatorKind.TorrentBytes,
+                    Convert.ToBase64String(bytes), "deluge-fixture.torrent")]);
+            var candidate = new TrustedDownloadCandidate("e2e-deluge", "Deluge E2E WAV", "", "",
+                "E2E fixture", null, null, 262144, null, source);
+            return Results.Ok(new { downloadReference = references.Create(candidate) });
+        });
         routes.MapPost("/reference", (IDownloadReferenceService references) =>
         {
             var source = new DownloadSourceDescriptor(null, null, DownloadProtocol.Torrent,
@@ -24,6 +37,16 @@ internal static class DownloadScenarioEndpoints
             var candidate = new TrustedDownloadCandidate("e2e-probe", "Download E2E probe", "", "",
                 "E2E fixture", null, null, 1, null, source);
             return Results.Ok(new { downloadReference = references.Create(candidate) });
+        });
+
+        // This host deliberately disables download workers. Drive their real processors
+        // deterministically without enabling unrelated background work in the shared suite.
+        routes.MapPost("/process", async (IServiceProvider services, CancellationToken ct) =>
+        {
+            await ActivatorUtilities.CreateInstance<DownloadMonitorProcessor>(services).RunCycleAsync(ct);
+            using var importer = ActivatorUtilities.CreateInstance<DownloadProcessingJobProcessor>(services);
+            await importer.ProcessQueueAsync(ct);
+            return Results.NoContent();
         });
 
         routes.MapPost("/{id}/reconcile", async (string id, IDownloadRepository downloads,

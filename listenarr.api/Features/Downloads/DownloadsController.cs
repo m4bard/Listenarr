@@ -27,18 +27,20 @@ public partial class DownloadsController : ControllerBase
 {
     private readonly IDownloadRepository _downloadRepository;
     private readonly IDownloadService _downloadService;
+    private readonly IDownloadProcessingJobService _downloadProcessingJobService;
     private readonly ILogger<DownloadsController> _logger;
     private readonly IConfigurationService _configurationService;
-    private readonly IDownloadProcessingJobService _downloadProcessingJobService;
+    private readonly IRepositoryTransaction _repositoryTransaction;
     private readonly IMemoryCache? _cache;
 
-    public DownloadsController(IDownloadRepository downloadRepository, IDownloadService downloadService, ILogger<DownloadsController> logger, IConfigurationService configurationService, IDownloadProcessingJobService downloadProcessingJobService, IMemoryCache? cache = null)
+    public DownloadsController(IDownloadRepository downloadRepository, IDownloadProcessingJobService downloadProcessingJobService, ILogger<DownloadsController> logger, IConfigurationService configurationService, IRepositoryTransaction repositoryTransaction, IDownloadService downloadService, IMemoryCache? cache = null)
     {
         _downloadRepository = downloadRepository;
+        _downloadProcessingJobService = downloadProcessingJobService;
         _downloadService = downloadService;
         _logger = logger;
         _configurationService = configurationService;
-        _downloadProcessingJobService = downloadProcessingJobService;
+        _repositoryTransaction = repositoryTransaction;
         _cache = cache;
     }
     /// <summary>
@@ -174,7 +176,7 @@ public partial class DownloadsController : ControllerBase
     }
 
     /// <summary>
-    /// Retry importing a download that was blocked due to import issues. Resets status to ImportPending.
+    /// Retry importing a download that was blocked due to import issues. Resets status to ImportPending and makes its import job runnable again.
     /// </summary>
     /// <param name="id">Download record ID.</param>
     [HttpPost("{id}/retry-import")]
@@ -188,17 +190,9 @@ public partial class DownloadsController : ControllerBase
                 return NotFound(new { error = "Download not found", id });
             }
 
-            // ImportPending is accepted as well as ImportBlocked, but only when nothing is
-            // actually working on it. Before this endpoint queued anything it still cleared the
-            // block and set ImportPending, so anyone who called it is left with downloads that no
-            // job will ever pick up. Those are worse off than blocked ones: AutomaticSearchService
-            // and DownloadDuplicateGuard both count ImportPending as an active download and skip
-            // the book, while neither counts ImportBlocked, so the book is never re-searched
-            // either. Refusing them would leave every existing victim stranded permanently.
-            var stranded = download.Status == DownloadStatus.ImportPending
-                && await _downloadProcessingJobService.GetActiveJobAsync(download.Id) == null;
-
-            if (download.Status != DownloadStatus.ImportBlocked && !stranded)
+            // ImportPending is accepted too: a previous retry may have unblocked the download and then failed
+            // to requeue its job. Requeueing is a no-op while a job is active.
+            if (download.Status is not (DownloadStatus.ImportBlocked or DownloadStatus.ImportPending))
             {
                 return BadRequest(new
                 {
@@ -221,57 +215,91 @@ public partial class DownloadsController : ControllerBase
                 });
             }
 
-            // At most one active download per audiobook: EfDownloadRepository sets
-            // ActiveAudiobookDeduplicationKey from the audiobook id whenever the status is active,
-            // and a filtered unique index enforces it. ImportPending counts as active and
-            // ImportBlocked does not, so unblocking this one collides with any other active
-            // download for the same book. Without this check that surfaces as a SQLite constraint
-            // violation from deep inside SaveChanges, which tells the caller nothing.
-            if (download.AudiobookId.HasValue)
+            if (download.IsBlocked())
             {
-                var siblings = await _downloadRepository.GetByAudiobookIdAsync(download.AudiobookId.Value);
-                var active = siblings.FirstOrDefault(other =>
-                    other.Id != download.Id
-                    && other.ActiveAudiobookDeduplicationKey.HasValue);
-                if (active != null)
+                // At most one active download per audiobook: EfDownloadRepository sets
+                // ActiveAudiobookDeduplicationKey from the audiobook id whenever the status is active,
+                // and a filtered unique index enforces it. ImportPending counts as active and
+                // ImportBlocked does not, so unblocking this one collides with any other active
+                // download for the same book. The conditional unblock below refuses that case as well,
+                // but only with a generic conflict; this check names the download that holds the book.
+                if (download.AudiobookId.HasValue)
                 {
-                    return Conflict(new
+                    var siblings = await _downloadRepository.GetByAudiobookIdAsync(download.AudiobookId.Value);
+                    var active = siblings.FirstOrDefault(other =>
+                        other.Id != download.Id
+                        && other.ActiveAudiobookDeduplicationKey.HasValue);
+                    if (active != null)
                     {
-                        error = "Another download for this audiobook is already active",
-                        id,
-                        conflictingDownloadId = active.Id,
-                        conflictingStatus = active.Status.ToString()
-                    });
+                        return Conflict(new
+                        {
+                            error = "Another download for this audiobook is already active",
+                            id,
+                            conflictingDownloadId = active.Id,
+                            conflictingStatus = active.Status.ToString()
+                        });
+                    }
                 }
             }
 
-            download.Unblock();
-
-            // The unblock and the job are saved together by RequeueAsync, not here. Clearing the
-            // blocked status is what makes the download eligible for import, but nothing watches
-            // that field: the only thing that imports a download is a processing job, and the job
-            // that would have created one fires on the download client reporting completion, which
-            // already happened and will not happen again. Saved apart, a failure between the two
-            // writes leaves either a download that reads as retrying and never is, or a runnable
-            // job for a download that is still blocked, which the worker then fails; and a worker
-            // can pick the job up between them. ImportBlocked to ImportPending raises no
-            // notification in DownloadService.UpdateAsync, so going around it loses nothing.
-            var jobId = await _downloadProcessingJobService.RequeueAsync(download);
-
-            _logger.LogInformation("Requeued blocked import {DownloadId} as job {JobId}", LogRedaction.SanitizeText(id), jobId);
-            return Ok(new
-            {
-                message = "Import retry queued",
-                id,
-                status = download.Status.ToString(),
-                jobId
-            });
+            // One transaction from the unblock to the requeue: a failed job write rolls the unblock back,
+            // so the download is never left ImportPending without a job, and no other writer lands between
+            // the reload and the requeue. Both writes stay conditional updates.
+            return await _repositoryTransaction.RunAsync(() => UnblockAndRequeueAsync(id, download.IsBlocked()));
         }
         catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
             _logger.LogError(ex, "Error retrying blocked import {DownloadId}", id);
             return StatusCode(500, new { error = "Failed to retry blocked import", message = ex.Message });
         }
+    }
+
+    private async Task<ActionResult> UnblockAndRequeueAsync(string id, bool unblock)
+    {
+        if (unblock)
+        {
+            // Conditional update: a snapshot loaded above may be stale by now, and a whole-row save would
+            // overwrite an import the worker finished in between.
+            await _downloadRepository.TryUnblockImportAsync(id);
+        }
+
+        var current = await _downloadRepository.FindAsync(id);
+        if (current == null)
+        {
+            return NotFound(new { error = "Download not found", id });
+        }
+
+        if (current.Status == DownloadStatus.Moved)
+        {
+            return Ok(new
+            {
+                message = "Import already completed",
+                id,
+                status = current.Status.ToString()
+            });
+        }
+
+        if (current.Status != DownloadStatus.ImportPending)
+        {
+            return Conflict(new
+            {
+                error = "Download could not be reset for another import attempt",
+                id,
+                status = current.Status.ToString()
+            });
+        }
+
+        // The download must be ImportPending before its job runs, or the processor rejects it as not ready.
+        var jobId = await _downloadProcessingJobService.RequeueAsync(current);
+
+        _logger.LogInformation("Requeued blocked import {DownloadId} as job {JobId}", LogRedaction.SanitizeText(id), jobId);
+        return Ok(new
+        {
+            message = "Import retry queued",
+            id,
+            status = current.Status.ToString(),
+            jobId
+        });
     }
 
     /// <summary>

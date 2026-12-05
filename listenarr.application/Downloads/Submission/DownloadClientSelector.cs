@@ -60,7 +60,7 @@ namespace Listenarr.Application.Downloads.Submission
         /// </summary>
         public const int MaximumPriority = 50;
 
-        private static readonly string[] TorrentClientTypes = ["qbittorrent", "transmission"];
+        private static readonly string[] TorrentClientTypes = ["qbittorrent", "transmission", "deluge"];
         private static readonly string[] UsenetClientTypes = ["sabnzbd", "nzbget"];
 
         /// <summary>

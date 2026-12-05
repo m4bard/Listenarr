@@ -243,7 +243,7 @@ export interface ApiConfiguration {
 export interface DownloadClientConfiguration {
   id: string
   name: string
-  type: 'qbittorrent' | 'transmission' | 'sabnzbd' | 'nzbget'
+  type: 'qbittorrent' | 'transmission' | 'deluge' | 'sabnzbd' | 'nzbget'
   host: string
   port: number
   username: string
@@ -279,6 +279,7 @@ export interface DownloadClientSettings {
   urlBase?: string
   category?: string
   postImportCategory?: string
+  addPaused?: boolean
   tags?: string
   recentPriority?: string
   initialState?: string

@@ -159,7 +159,7 @@ namespace Listenarr.Application.Downloads.Submission
                 {
                     var clientType = DownloadClientSelector.DescribeProtocol(prepared.Protocol);
                     var neededClients = prepared.Protocol == DownloadProtocol.Torrent
-                        ? "qBittorrent or Transmission"
+                        ? "qBittorrent, Transmission, or Deluge"
                         : "SABnzbd or NZBGet";
                     throw new Exception($"No suitable download client found for {clientType}. Please configure and enable a {clientType} client ({neededClients}) in Settings.");
                 }
