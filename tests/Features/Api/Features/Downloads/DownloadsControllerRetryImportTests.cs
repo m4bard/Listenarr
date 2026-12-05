@@ -322,7 +322,8 @@ namespace Listenarr.Tests.Features.Api.Features.Downloads
                 repository.Object,
                 _provider.GetRequiredService<IDownloadProcessingJobService>(),
                 _provider.GetRequiredService<ILogger<DownloadsController>>(),
-                _provider.GetRequiredService<IConfigurationService>());
+                _provider.GetRequiredService<IConfigurationService>(),
+                _provider.GetRequiredService<IRepositoryTransaction>());
         }
 
         // Stands in for the worker blocking the download again: its own connection, so it does not share
