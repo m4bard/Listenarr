@@ -37,6 +37,7 @@ internal static class PersistenceRegistrationExtensions
         }
 
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        services.AddScoped<IRepositoryTransaction, EfRepositoryTransaction>();
         services.AddSingleton<LibraryFilesystemReadiness>();
         services.AddSingleton<ILibraryFilesystemReadiness>(provider =>
             provider.GetRequiredService<LibraryFilesystemReadiness>());

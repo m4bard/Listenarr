@@ -41,32 +41,24 @@ namespace Listenarr.Infrastructure.Persistence.Repositories
             return download;
         }
 
+        /// <remarks>Joins an ambient <see cref="EfRepositoryTransaction"/>.</remarks>
         public async Task<Download?> FindAsync(string id)
         {
-            await using var ctx = await _dbFactory.CreateDbContextAsync();
-            return await ctx.Downloads.FindAsync(id);
+            await using var lease = await AmbientDbContext.LeaseAsync(_dbFactory);
+            return await lease.Context.Downloads.FindAsync(id);
         }
 
         public async Task UpdateAsync(Download download)
         {
+            ApplyActiveDeduplicationKey(download);
             await using var ctx = await _dbFactory.CreateDbContextAsync();
             await using var transaction = ctx.Database.IsRelational()
                 ? await ctx.Database.BeginTransactionAsync() : null;
-            await StageUpdateAsync(ctx, download);
-            await ctx.SaveChangesAsync();
-            if (transaction != null) await transaction.CommitAsync();
-        }
-
-        /// <summary>
-        /// Stage a full update of the download on a context the caller saves, so a write that has
-        /// to commit with other rows applies the same rules as <see cref="UpdateAsync"/>.
-        /// </summary>
-        internal static async Task StageUpdateAsync(ListenArrDbContext ctx, Download download)
-        {
-            ApplyActiveDeduplicationKey(download);
             var current = await ctx.Downloads.AsNoTracking().SingleOrDefaultAsync(d => d.Id == download.Id);
             PreserveImportSourceRetention(current, download);
             ctx.Downloads.Update(download);
+            await ctx.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
         }
 
         public async Task<bool> TryUpdateFromClientPollAsync(Download expected, Download updated, CancellationToken ct = default)
@@ -117,12 +109,13 @@ namespace Listenarr.Infrastructure.Persistence.Repositories
             if (transaction != null) await transaction.CommitAsync();
         }
 
+        /// <remarks>Joins an ambient <see cref="EfRepositoryTransaction"/>.</remarks>
         public async Task<bool> TryUnblockImportAsync(string id, CancellationToken ct = default)
         {
-            await using var ctx = await _dbFactory.CreateDbContextAsync(ct);
+            await using var lease = await AmbientDbContext.LeaseAsync(_dbFactory, ct);
             try
             {
-                var affected = await ctx.Downloads
+                var affected = await lease.Context.Downloads
                     .Where(d => d.Id == id && d.Status == DownloadStatus.ImportBlocked)
                     .ExecuteUpdateAsync(updates => updates
                         .SetProperty(d => d.Status, DownloadStatus.ImportPending)

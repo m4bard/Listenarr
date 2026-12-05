@@ -133,11 +133,9 @@ namespace Listenarr.Tests.Features.Api.Features.Downloads
         [Trait("Scenario", "A failed update of the reused job leaves the download blocked")]
         public async Task RetryBlockedImport_WhenReusingThePreviousJobFails_LeavesTheDownloadBlocked()
         {
-            // The reuse path updates the newest job and the download in one save. Failing the job
-            // half must roll the download half back, or the download reads ImportPending while its
-            // job is still the failed one. The pre-fix code did not take this path (it inserted a
-            // job and saved the download apart), so this guards the new path and is not a
-            // failing-before test.
+            // The reuse path requeues the failed job with a conditional update after the unblock.
+            // Failing that update must roll the unblock back, or the download reads ImportPending
+            // while its job is still the failed one.
             await AddBlockedDownloadAsync("d-retry-reuse-fails");
             await AddJobAsync("j-retry-reuse-fails", "d-retry-reuse-fails", ProcessingJobStatus.Failed);
             await InstallTriggerAsync(FailJobUpdates);
