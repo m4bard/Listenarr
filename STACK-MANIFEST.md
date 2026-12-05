@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        8bd735fe6daa63a39e80f12b97a26838e468dc95
-    base short:  8bd735fe6
-    patches:     794
-    version:     1.10.14+m4bard.794
+    base:        4a7084ccebf6cf22ced420e91e239bd4b973ae16
+    base short:  4a7084cce
+    patches:     799
+    version:     1.11.0+m4bard.799
 
 ## Patches, oldest first
 
@@ -803,6 +803,11 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     f2160f311  #-    Merge PR #1222 head 4c081ff84 into stack
     cd7ca502c  #-    stack: manifest for 7289d8ad1 plus 792 patches
     7ba1335ee  #-    Merge upstream canary 8bd735fe6 (v1.10.14) into stack
+    546fbcc19  #-    stack: manifest for 8bd735fe6 plus 794 patches
+    3fb6a11e3  #-    Merge upstream canary 4a7084cce (v1.11.0) into stack
+    6eddceeb1  #-    Merge #1018 rebased onto upstream canary 4a7084cce into stack
+    adf0e36a0  #-    stack: run upstream's Deluge selection test through the protocol-based selector
+    179b07441  #-    stack: move the downloads controller's removal helpers into a partial file
 
 ## How this stack was built
 
@@ -1013,6 +1018,19 @@ The 1.10.13 refresh ends at its manifest commit, "stack: manifest for 7289d8ad1 
 (8bd735fe6) is then merged in with no conflicts: the library import and repair matching rework in the front end, the
 unmatched scan evidence and path metadata parsing changes, and the version bump. No stack file needed a resolution.
 
+The 1.10.14 refresh ends at its manifest commit, "stack: manifest for 8bd735fe6 plus 794 patches". Upstream canary 1.11.0
+(4a7084cce) is then merged in: Deluge client support, #1155 and #1222 merged at their final heads, and the version bump.
+The #1222 fixtures take upstream's merged form, the #975 redaction assertion keeps the stack's line, and the stack's
+earlier copy of #1155's conflict catch in the job processor gives way to upstream's handler. Deluge joins the stack's
+single client selector's torrent list and its no-client message; the automatic-search selector the stack removed stays
+removed, and the client form keeps the stack's qBittorrent post-import category beside Deluge's settings. Stall
+detection still checks qBittorrent and Transmission only. #1018 is then merged at its head rebased onto 1.11.0
+(973d4a506), replacing the older head 4f8edb812: it keeps #1155's conditional unblock and conditional requeue and runs
+them in one transaction. Every file the older head touched is merged with that head as the base, so the rebased content
+replaces it while the stack's own hunks stay (the client-duplicate hold refusal, the routed delete endpoints, the
+orphan-only completed job sweep). The controller keeps the download service for those delete endpoints, and its removal
+helpers move to a partial file to stay within the 500-line cap.
+
 ## Known differences from the 1.7.4 stack
 
 - A fresh install stores MaxConcurrentIndexerSearches=0. Rolled back to the 1.7.4 stack, such an install searches
@@ -1032,6 +1050,6 @@ the fork-local #914 at 20261112054145, and #1151 at 20261114004926. Upstream add
 20261029020400 and 1.9.2 (1.8.5, 1.8.6, 1.9.0, 1.9.1 and 1.9.2 add none); 1.10.0 adds 20261119022628_AddAudiobookAddedDate,
 which sorts after every fork migration, so a database on the 1.9.2 stack applies it as the one pending migration. 1.10.6 adds
 20261121052354_AddMonitoringQualityProfile, which also sorts after every fork migration, so a database on the 1.10.5 stack
-applies it as the one pending migration. 1.10.7 to 1.10.14 add none, and neither do the PR heads merged in the 1.10.12
-refresh (#1023 and #1151 keep their ids). The history repoint for a database that ran an earlier stack is recomputed
+applies it as the one pending migration. 1.10.7 to 1.11.0 add none, and neither do the PR heads merged in the 1.10.12
+refresh (#1023 and #1151 keep their ids) or #1018's rebased head. The history repoint for a database that ran an earlier stack is recomputed
 with this build's upgrade packet.
