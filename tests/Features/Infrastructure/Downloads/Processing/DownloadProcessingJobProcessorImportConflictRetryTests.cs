@@ -165,7 +165,8 @@ namespace Listenarr.Tests.Features.Infrastructure.Downloads.Processing
                 _provider.GetRequiredService<IDownloadRepository>(),
                 flakyService.Object,
                 _provider.GetRequiredService<ILogger<DownloadsController>>(),
-                _provider.GetRequiredService<IConfigurationService>());
+                _provider.GetRequiredService<IConfigurationService>(),
+                _provider.GetRequiredService<IRepositoryTransaction>());
 
             var first = await controller.RetryBlockedImport(download.Id);
             Assert.Equal(500, Assert.IsType<ObjectResult>(first).StatusCode);
