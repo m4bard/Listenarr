@@ -4,8 +4,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
     base:        4a7084ccebf6cf22ced420e91e239bd4b973ae16
     base short:  4a7084cce
-    patches:     799
-    version:     1.11.0+m4bard.799
+    patches:     802
+    version:     1.11.0+m4bard.802
 
 ## Patches, oldest first
 
@@ -808,6 +808,9 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     6eddceeb1  #-    Merge #1018 rebased onto upstream canary 4a7084cce into stack
     adf0e36a0  #-    stack: run upstream's Deluge selection test through the protocol-based selector
     179b07441  #-    stack: move the downloads controller's removal helpers into a partial file
+    0f4aa8407  #-    stack: manifest for 4a7084cce plus 799 patches
+    583acb999  #-    test(filesystem): reproduce a HardlinkCopy of a source reached through a link being blocked
+    788999b42  #-    fix(filesystem): probe a linked source's hardlink identity where the file physically is
 
 ## How this stack was built
 
@@ -1030,6 +1033,12 @@ them in one transaction. Every file the older head touched is merged with that h
 replaces it while the stack's own hunks stay (the client-duplicate hold refusal, the routed delete endpoints, the
 orphan-only completed job sweep). The controller keeps the download service for those delete endpoints, and its removal
 helpers move to a partial file to stay within the 500-line cap.
+
+The 1.11.0 stack ends at its manifest commit, "stack: manifest for 4a7084cce plus 799 patches". Two commits follow: a
+HardlinkCopy of a source reached through a symlinked directory was blocked as "publication endpoints could not be locked
+safely", because the hardlink identity probe refused the link. The probe now runs where the file physically is, the
+resolution the capability resolver already uses for a Move source. The new known-answer test copies through a link and
+checks the content hash, with a real-path control. The manifest is then regenerated for 802 patches.
 
 ## Known differences from the 1.7.4 stack
 
