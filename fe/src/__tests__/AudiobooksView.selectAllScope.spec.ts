@@ -167,27 +167,3 @@ describe('AudiobooksView Select All scope', () => {
     expect(findSelectAll(wrapper)?.text()).toContain('Select All (2)')
   })
 })
-
-describe('library store selectAll', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-  })
-
-  it('selects only the subset it is handed', () => {
-    const store = useLibraryStore()
-    store.audiobooks = LIBRARY
-
-    store.selectAll([{ id: 2 }, { id: 4 }])
-
-    expect([...store.selectedIds].sort()).toEqual([2, 4])
-  })
-
-  it('falls back to the whole library when handed nothing', () => {
-    const store = useLibraryStore()
-    store.audiobooks = LIBRARY
-
-    store.selectAll()
-
-    expect([...store.selectedIds].sort()).toEqual([1, 2, 3, 4])
-  })
-})

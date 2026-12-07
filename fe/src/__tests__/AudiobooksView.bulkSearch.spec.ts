@@ -80,6 +80,7 @@ type Vm = {
   searchTargets: Array<{ id: number }>
   bulkSearchRunning: boolean
   confirmBulkSearch: () => Promise<void>
+  selectAllBooks: () => void
 }
 
 const LIBRARY = [
@@ -217,9 +218,8 @@ describe('AudiobooksView bulk automatic search', () => {
     await wrapper.vm.$nextTick()
     expect(vm.audiobooks.map((b) => b.id).sort()).toEqual([1, 2])
 
-    // Exercise the same Select All the toolbar button calls, handing it the filtered
-    // computed exactly as AudiobooksView.vue does, per 331f605f7.
-    store.selectAll(vm.audiobooks as unknown as Audiobook[])
+    // Exercise the same Select All the toolbar button calls.
+    vm.selectAllBooks()
     await wrapper.vm.$nextTick()
     expect([...store.selectedIds].sort()).toEqual([1, 2])
 
