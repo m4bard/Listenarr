@@ -126,8 +126,11 @@ namespace Listenarr.Infrastructure.DownloadClients.Deluge
         // Sent as add-time torrent options, which Deluge merges over its core.conf defaults
         // (deluge/core/torrent.py TorrentOptions). Deluge has no per-torrent seed time option,
         // only a session-wide seed_time_limit, so an indexer's seed time cannot be applied here.
-        // stop_at_ratio pauses the torrent rather than removing it (remove_at_ratio is left at
-        // the client default) so the finished download is still there to import.
+        // remove_at_ratio is sent as false alongside the ratio because Deluge fills it from the
+        // user's global remove_seed_at_ratio setting; left unset, a true there would remove the
+        // torrent at the ratio, possibly before Listenarr imports it. Sending false is the only
+        // reason a torrent that reaches the ratio is paused, with the finished download still
+        // there to import, rather than removed.
         private static void ApplySeedRatio(Dictionary<string, object> options, TorrentSeedConfiguration? seedConfiguration)
         {
             if (seedConfiguration?.Ratio is not { } ratio)
@@ -137,6 +140,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Deluge
 
             options["stop_at_ratio"] = true;
             options["stop_ratio"] = ratio;
+            options["remove_at_ratio"] = false;
         }
 
         private static string? GetSetting(DownloadClientConfiguration c, string key) =>

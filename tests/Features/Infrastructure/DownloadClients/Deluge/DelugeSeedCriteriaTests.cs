@@ -51,8 +51,10 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Deluge
 
             Assert.True(options.GetProperty("stop_at_ratio").GetBoolean());
             Assert.Equal(1.5, options.GetProperty("stop_ratio").GetDouble());
-            // Stopping, not removing: Listenarr still has to import the finished download.
-            Assert.False(options.TryGetProperty("remove_at_ratio", out _));
+            // Stopping, not removing: Listenarr still has to import the finished download, so
+            // remove_at_ratio is sent explicitly rather than left to the user's global setting.
+            Assert.True(options.TryGetProperty("remove_at_ratio", out var removeAtRatio), "remove_at_ratio must be sent with a stop ratio");
+            Assert.False(removeAtRatio.GetBoolean());
         }
 
         [Fact]
@@ -67,6 +69,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Deluge
 
             Assert.False(options.TryGetProperty("stop_at_ratio", out _));
             Assert.False(options.TryGetProperty("stop_ratio", out _));
+            Assert.False(options.TryGetProperty("remove_at_ratio", out _));
         }
 
         [Fact]
@@ -85,6 +88,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Deluge
 
             Assert.False(options.TryGetProperty("stop_at_ratio", out _));
             Assert.False(options.TryGetProperty("stop_ratio", out _));
+            Assert.False(options.TryGetProperty("remove_at_ratio", out _));
         }
 
         [Fact]
