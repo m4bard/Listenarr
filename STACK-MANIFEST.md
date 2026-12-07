@@ -4,8 +4,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
     base:        0380b1a918f32c9d473a6218e00169555a37c3e6
     base short:  0380b1a91
-    patches:     808
-    version:     1.11.1+m4bard.808
+    patches:     814
+    version:     1.11.1+m4bard.814
 
 ## Patches, oldest first
 
@@ -817,6 +817,12 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     7884bb823  #-    Merge #1263 (Select All and Delete Selected act on the books shown) into stack [new in 1.11.1]
     37401812e  #-    Merge #1262 (commas, hyphens and ampersands inside an explicit narrator credit) into stack [new in 1.11.1]
     9c8cbdc21  #-    stack: point the stack's Select All specs at the shown-books Select All
+    fd05aca70  #-    stack: manifest for 0380b1a91 plus 808 patches
+    719626eda  #-    Apply per-indexer seed ratio to Deluge grabs [new in 1.11.1]
+    b5a9cc238  #-    Send remove_at_ratio false with a Deluge seed ratio [new in 1.11.1]
+    fc34a9a03  #-    Offer Deluge clients when binding a torrent indexer [new in 1.11.1]
+    2ac915c1f  #-    Correct the stall detection client list comment about Deluge [new in 1.11.1]
+    8ebb46e26  #-    stack: correct the author cache ASIN comment and separate cache from book scan in a test
 
 ## How this stack was built
 
@@ -1059,6 +1065,20 @@ identity); and #1262 (head 30078b4a8), so commas, hyphens and ampersands inside 
 title part of the credit. #1018 is not merged again: its published head a1f1a54c2 has the same tree as the head the
 stack already carries (973d4a506).
 
+The 1.11.1 refresh's first manifest commit, "stack: manifest for 0380b1a91 plus 808 patches", is followed by four
+Deluge fixes, NEW to the stack and not yet an upstream pull request. A Deluge grab now sends the grabbing indexer's
+seed ratio as add-time torrent options (stop_at_ratio and stop_ratio), as qBittorrent and Transmission grabs already
+did, and sends remove_at_ratio false with it: Deluge otherwise takes remove_at_ratio from the user's global setting,
+and a true there would remove the torrent from Deluge at the ratio, possibly before Listenarr imports it. A grab whose
+indexer has no ratio sends none of these options and leaves Deluge's own settings alone. A torrent indexer can now be
+bound to a Deluge client. Stall detection still checks qBittorrent and Transmission only; its comment now says that
+Deluge grabs are not stall-checked, with no change in behaviour. Two limits apply to the Deluge seed ratio. Deluge has
+no per-torrent seed time, so only the ratio of an indexer's seed criteria is applied to Deluge grabs, and the seed time
+is not. A Deluge label whose own queue settings are applied (the Label plugin's apply queue option) overrides the
+indexer ratio, because the label is set after the add. A last stack commit corrects the comment on the author
+catalog's cache-row lookup, which still said the ASIN was scanned out of library data, and makes a cached-name test
+tell a cache lookup from a book scan.
+
 ## Known differences from the 1.7.4 stack
 
 - A fresh install stores MaxConcurrentIndexerSearches=0. Rolled back to the 1.7.4 stack, such an install searches
@@ -1079,5 +1099,5 @@ the fork-local #914 at 20261112054145, and #1151 at 20261114004926. Upstream add
 which sorts after every fork migration, so a database on the 1.9.2 stack applies it as the one pending migration. 1.10.6 adds
 20261121052354_AddMonitoringQualityProfile, which also sorts after every fork migration, so a database on the 1.10.5 stack
 applies it as the one pending migration. 1.10.7 to 1.11.0 add none, and neither do the PR heads merged in the 1.10.12
-refresh (#1023 and #1151 keep their ids) or #1018's rebased head. 1.11.1, #1263 and #1262 add none either. The history repoint for a database that ran an earlier stack is recomputed
+refresh (#1023 and #1151 keep their ids) or #1018's rebased head. 1.11.1, #1263, #1262 and the Deluge fixes add none either. The history repoint for a database that ran an earlier stack is recomputed
 with this build's upgrade packet.
