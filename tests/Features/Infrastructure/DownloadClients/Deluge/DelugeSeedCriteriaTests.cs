@@ -9,7 +9,6 @@
  */
 
 using System.Text.Json;
-using Listenarr.Infrastructure.DownloadClients.Deluge;
 using Listenarr.Tests.Builders;
 using Listenarr.Tests.Common;
 using Listenarr.Tests.Mocks.DownloadClients;
