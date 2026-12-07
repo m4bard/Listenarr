@@ -48,9 +48,11 @@ namespace Listenarr.Infrastructure.Downloads.Monitoring
         // restarts the clock rather than counting hours nobody saw.
         private static readonly TimeSpan StallObservationGapCap = TimeSpan.FromMinutes(30);
 
-        // Mirrors DownloadClientSelector's torrent client list. Usenet clients report their own
-        // failures, and a usenet item that stops moving is a server or provider outage rather than
-        // a dead release, so blocklisting it would be wrong.
+        // Torrent clients only. Usenet clients report their own failures, and a usenet item that
+        // stops moving is a server or provider outage rather than a dead release, so blocklisting
+        // it would be wrong. This is narrower than DownloadClientSelector's torrent client list,
+        // which also routes grabs to Deluge: Deluge downloads are not stall-checked yet, so a
+        // stalled Deluge grab is never blocklisted or retried by this path.
         private static readonly string[] StallCheckedClientTypes = ["qbittorrent", "transmission"];
 
         // Client states that map to Downloading while the client is busy with data it already has
