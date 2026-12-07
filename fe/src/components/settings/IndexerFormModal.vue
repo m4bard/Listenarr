@@ -448,7 +448,9 @@ const formData = ref({ ...defaultFormData })
 // Client types that can take this indexer's grabs. Anything that is not a torrent indexer is
 // treated as usenet, which is what the backend selector does too.
 const clientTypesForIndexer = computed(() =>
-  formData.value.type === 'Torrent' ? ['qbittorrent', 'transmission'] : ['sabnzbd', 'nzbget'],
+  formData.value.type === 'Torrent'
+    ? ['qbittorrent', 'transmission', 'deluge']
+    : ['sabnzbd', 'nzbget'],
 )
 
 const bindableClients = computed(() =>
