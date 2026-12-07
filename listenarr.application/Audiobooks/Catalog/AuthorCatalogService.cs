@@ -235,10 +235,13 @@ namespace Listenarr.Application.Audiobooks.Catalog
         }
 
         /// <summary>
-        /// Follows an ASIN scanned out of stored library data to a cached author row, and keeps
-        /// the row only when it is this author's. Without the name check this is the rename
-        /// hazard one call earlier: the row comes back under somebody else's name and the caller
-        /// then writes this author's name onto it.
+        /// Follows the ASIN the author cache associates with this name, in any region, to the
+        /// cached row for that ASIN in this region, and keeps the row only when it is this
+        /// author's. The ASIN is no longer scanned out of stored library data:
+        /// GetAuthorAsinByNameAsync answers only from an explicit name-to-ASIN association in
+        /// the author cache, and declines when the name maps to more than one ASIN. Without the
+        /// name check this is the rename hazard one call earlier: the row comes back under
+        /// somebody else's name and the caller then writes this author's name onto it.
         /// </summary>
         private async Task<AuthorCacheEntry?> ResolveCacheRowByScannedAsinAsync(string normalizedName, string region)
         {

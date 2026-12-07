@@ -179,6 +179,8 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
             Assert.Equal("ASIN-HOMER", await repository.GetAuthorAsinByNameAsync("Homer"));
         }
 
+        // The single-author book carries a different ASIN from the cached one, so only a lookup
+        // that reads the cache, and not the book lists, can return the cached value.
         [Fact]
         public async Task CachedNameResolvesWhateverTheBookListsHold()
         {
@@ -190,7 +192,7 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
             ctx.Db.Audiobooks.Add(Book(
                 "The Way of All Flesh",
                 ["Samuel Butler - translator"],
-                ["ASIN-BUTLER"]));
+                ["ASIN-UNKNOWN"]));
             await ctx.Db.SaveChangesAsync();
 
             var repository = new AudiobookRepository(ctx.Db);
