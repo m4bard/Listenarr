@@ -93,7 +93,7 @@ public sealed class AudiobookRepositoryAuthorAsinIdentityTests : BaseTests
     }
 
     [Fact]
-    public async Task GetAuthorAsinByNameAsync_SingleAuthorSingleAsinBook_AnswersWithThatAsin()
+    public async Task GetAuthorAsinByNameAsync_SingleAuthorSingleAsinBook_AnswersOnlyThroughTheCachedName()
     {
         var (connection, context) = await OpenAsync();
         await using var _ = connection;
@@ -102,6 +102,13 @@ public sealed class AudiobookRepositoryAuthorAsinIdentityTests : BaseTests
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
         var repository = new AudiobookRepository(context);
+
+        // The book's list alone may be stale after an author edit or rescan, so it is not read.
+        Assert.Null(await repository.GetAuthorAsinByNameAsync("Andy Weir"));
+
+        context.AuthorCacheEntries.Add(CachedAuthor("Andy Weir", "FIXTUREAUT1"));
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
 
         // CONTROL. Without this, "answers null" and "the function is broken" look the same.
         Assert.Equal("FIXTUREAUT1", await repository.GetAuthorAsinByNameAsync("Andy Weir"));

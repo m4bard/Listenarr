@@ -160,8 +160,8 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
 
             if (rescan)
             {
-                var applyPatch = typeof(LibraryMetadataRescanWorkflow).GetMethod(
-                    "ApplyMetadataRescanPatch",
+                var applyPatch = typeof(MetadataRefreshService).GetMethod(
+                    "ApplyRefreshPatch",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
                 applyPatch.Invoke(null, new object[]
                 {

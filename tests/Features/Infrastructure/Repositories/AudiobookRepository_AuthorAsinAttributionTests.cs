@@ -24,6 +24,9 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
 {
     // Name-to-ASIN resolution off the audiobook table.
     //
+    // Since 1.11.1 resolution reads only the explicit name-to-ASIN association in the author
+    // cache and never the book lists, so every book below declines unless its name is cached.
+    //
     // Audiobook.AuthorAsins is a de-duplicated bag with no association back to the credited
     // names in Audiobook.Authors: enrichment skips names the metadata source cannot resolve
     // and drops repeats, so nothing lines the two lists up. Resolution used to match any
@@ -65,6 +68,20 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
                 Authors = authors.ToList(),
                 AuthorAsins = authorAsins.ToList()
             };
+
+        // Written straight to the table: the upsert normalizes ASINs, and these fixture values
+        // are deliberately not ASIN-shaped.
+        private static async Task CacheAuthorAsync(ListenArrDbContext db, string name, string asin)
+        {
+            db.AuthorCacheEntries.Add(new AuthorCacheEntry
+            {
+                AuthorName = name,
+                AuthorNameNormalized = StringUtils.NormalizeAuthorName(name),
+                AuthorAsin = asin,
+                Region = "us"
+            });
+            await db.SaveChangesAsync();
+        }
 
         [Fact]
         public async Task CoAuthorDoesNotInheritTheOtherAuthorsAsin()
@@ -144,8 +161,10 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
             Assert.Null(await repository.GetAuthorAsinByNameAsync("William Sydney Porter"));
         }
 
+        // Even a single-author, single-ASIN book can be stale after an author edit or rescan,
+        // so it answers only once the name itself has a cached association.
         [Fact]
-        public async Task SingleAuthorBookStillResolvesItsOwnAsin()
+        public async Task SingleAuthorBookResolvesOnlyThroughTheCachedName()
         {
             using var ctx = new TestDb();
             ctx.Db.Audiobooks.Add(Book("The Iliad", ["Homer"], ["ASIN-HOMER"]));
@@ -153,11 +172,15 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
 
             var repository = new AudiobookRepository(ctx.Db);
 
+            Assert.Null(await repository.GetAuthorAsinByNameAsync("Homer"));
+
+            await CacheAuthorAsync(ctx.Db, "Homer", "ASIN-HOMER");
+
             Assert.Equal("ASIN-HOMER", await repository.GetAuthorAsinByNameAsync("Homer"));
         }
 
         [Fact]
-        public async Task SingleAuthorBookResolvesEvenWhenAMultiAuthorBookIsScannedFirst()
+        public async Task CachedNameResolvesWhateverTheBookListsHold()
         {
             using var ctx = new TestDb();
             ctx.Db.Audiobooks.Add(Book(
@@ -171,6 +194,7 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
             await ctx.Db.SaveChangesAsync();
 
             var repository = new AudiobookRepository(ctx.Db);
+            await CacheAuthorAsync(ctx.Db, "Samuel Butler - translator", "ASIN-BUTLER");
 
             Assert.Equal(
                 "ASIN-BUTLER",
@@ -192,13 +216,14 @@ namespace Listenarr.Tests.Features.Infrastructure.Repositories
         }
 
         [Fact]
-        public async Task RepeatedCreditOfOneNameStillResolves()
+        public async Task RepeatedCreditOfOneNameResolvesThroughTheCachedName()
         {
             using var ctx = new TestDb();
             ctx.Db.Audiobooks.Add(Book("The Iliad", ["Homer", "homer"], ["ASIN-HOMER"]));
             await ctx.Db.SaveChangesAsync();
 
             var repository = new AudiobookRepository(ctx.Db);
+            await CacheAuthorAsync(ctx.Db, "homer", "ASIN-HOMER");
 
             Assert.Equal("ASIN-HOMER", await repository.GetAuthorAsinByNameAsync("Homer"));
         }
