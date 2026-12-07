@@ -9,6 +9,7 @@
  */
 
 using System.Text.Json;
+using Listenarr.Infrastructure.DownloadClients.Deluge;
 using Listenarr.Tests.Builders;
 using Listenarr.Tests.Common;
 using Listenarr.Tests.Mocks.DownloadClients;
@@ -87,6 +88,23 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Deluge
             Assert.False(options.TryGetProperty("stop_ratio", out _));
         }
 
+        [Fact]
+        public async Task AddAsync_WhenSeedCriteriaLookupFails_StillAddsWithoutRatioOptions()
+        {
+            var mock = _provider.GetRequiredService<DelugeApiMock>();
+            var rpcClient = _provider.GetRequiredService<DelugeRpcClient>();
+            var workflow = new DelugeAddWorkflow(
+                rpcClient,
+                _provider.GetRequiredService<ILogger<DelugeAdapter>>(),
+                new ThrowingSeedCriteriaResolver());
+
+            var result = await workflow.AddAsync(_client, CreateSubmission(indexerId: 42, magnet: false));
+
+            Assert.Equal("ABCDEF1234567890", result.ExternalId);
+            var call = Assert.Single(mock.RpcCalls, c => c.Method == "core.add_torrent_file");
+            Assert.False(call.Parameters[2].TryGetProperty("stop_at_ratio", out _));
+        }
+
         private async Task<JsonElement> AddThroughGatewayAsync(PreparedTorrentSubmission submission, bool magnet)
         {
             var mock = _provider.GetRequiredService<DelugeApiMock>();
@@ -102,5 +120,11 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Deluge
         private static PreparedTorrentSubmission CreateSubmission(int indexerId, bool magnet) => new(
             "Book", "Author", "Book", "test", null, "en", 3, "fixture", "ABCDEF1234567890",
             magnet ? null : [1, 2, 3], magnet ? MagnetUri : null, "Book.torrent", [], indexerId);
+
+        private sealed class ThrowingSeedCriteriaResolver : ISeedCriteriaResolver
+        {
+            public Task<TorrentSeedConfiguration?> ResolveAsync(int? indexerId, CancellationToken ct = default) =>
+                throw new InvalidOperationException("simulated indexer lookup failure");
+        }
     }
 }

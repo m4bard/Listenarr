@@ -304,7 +304,8 @@ internal static class DownloadClientRegistrationExtensions
         services.AddScoped<DelugeAddWorkflow>(sp =>
             new DelugeAddWorkflow(
                 sp.GetRequiredService<DelugeRpcClient>(),
-                sp.GetRequiredService<ILogger<DelugeAdapter>>()));
+                sp.GetRequiredService<ILogger<DelugeAdapter>>(),
+                sp.GetRequiredService<ISeedCriteriaResolver>()));
         services.AddScoped<DelugeRemovalWorkflow>(sp =>
             new DelugeRemovalWorkflow(
                 sp.GetRequiredService<DelugeRpcClient>(),

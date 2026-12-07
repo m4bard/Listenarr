@@ -15,7 +15,8 @@ namespace Listenarr.Infrastructure.DownloadClients.Deluge
 {
     internal sealed class DelugeAddWorkflow(
         DelugeRpcClient rpcClient,
-        ILogger logger)
+        ILogger logger,
+        ISeedCriteriaResolver seedCriteriaResolver)
     {
         public async Task<DownloadClientSubmissionResult> AddAsync(
             DownloadClientConfiguration client,
@@ -36,6 +37,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Deluge
             var category = DownloadClientCategoryFilter.GetConfiguredCategory(client);
             await rpcClient.EnsureLabelAsync(client, category, ct);
             var options = BuildTorrentOptions(client);
+            ApplySeedRatio(options, await ResolveSeedCriteriaAsync(torrent.IndexerId, ct));
             string? id = null;
 
             if (torrent.TorrentBytes != null && torrent.TorrentBytes.Length > 0)
@@ -102,6 +104,39 @@ namespace Listenarr.Infrastructure.DownloadClients.Deluge
                 options["add_paused"] = paused;
             }
             return options;
+        }
+
+        // Non-fatal by design, same as the qBittorrent and Transmission workflows: a failure
+        // resolving the indexer's seed criteria must never fail the grab. Falling back to no
+        // seed configuration leaves Deluge's own defaults in place, the same as an indexer
+        // that has none configured.
+        private async Task<TorrentSeedConfiguration?> ResolveSeedCriteriaAsync(int? indexerId, CancellationToken ct)
+        {
+            try
+            {
+                return await seedCriteriaResolver.ResolveAsync(indexerId, ct);
+            }
+            catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException or StackOverflowException))
+            {
+                logger.LogDebug(exception, "Non-fatal failure resolving indexer seed criteria; proceeding without them");
+                return null;
+            }
+        }
+
+        // Sent as add-time torrent options, which Deluge merges over its core.conf defaults
+        // (deluge/core/torrent.py TorrentOptions). Deluge has no per-torrent seed time option,
+        // only a session-wide seed_time_limit, so an indexer's seed time cannot be applied here.
+        // stop_at_ratio pauses the torrent rather than removing it (remove_at_ratio is left at
+        // the client default) so the finished download is still there to import.
+        private static void ApplySeedRatio(Dictionary<string, object> options, TorrentSeedConfiguration? seedConfiguration)
+        {
+            if (seedConfiguration?.Ratio is not { } ratio)
+            {
+                return;
+            }
+
+            options["stop_at_ratio"] = true;
+            options["stop_ratio"] = ratio;
         }
 
         private static string? GetSetting(DownloadClientConfiguration c, string key) =>
