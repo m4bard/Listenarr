@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        4a7084ccebf6cf22ced420e91e239bd4b973ae16
-    base short:  4a7084cce
-    patches:     802
-    version:     1.11.0+m4bard.802
+    base:        0380b1a918f32c9d473a6218e00169555a37c3e6
+    base short:  0380b1a91
+    patches:     808
+    version:     1.11.1+m4bard.808
 
 ## Patches, oldest first
 
@@ -811,6 +811,12 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     0f4aa8407  #-    stack: manifest for 4a7084cce plus 799 patches
     583acb999  #-    test(filesystem): reproduce a HardlinkCopy of a source reached through a link being blocked
     788999b42  #-    fix(filesystem): probe a linked source's hardlink identity where the file physically is
+    24b4756b4  #-    stack: manifest for 4a7084cce plus 802 patches
+    b97999d14  #-    Merge upstream canary 0380b1a91 (v1.11.1) into stack
+    a794c28ea  #-    stack: hold the author lookup tests to the 1.11.1 cache-only contract
+    7884bb823  #-    Merge #1263 (Select All and Delete Selected act on the books shown) into stack [new in 1.11.1]
+    37401812e  #-    Merge #1262 (commas, hyphens and ampersands inside an explicit narrator credit) into stack [new in 1.11.1]
+    9c8cbdc21  #-    stack: point the stack's Select All specs at the shown-books Select All
 
 ## How this stack was built
 
@@ -1040,6 +1046,19 @@ safely", because the hardlink identity probe refused the link. The probe now run
 resolution the capability resolver already uses for a Move source. The new known-answer test copies through a link and
 checks the content hash, with a real-path control. The manifest is then regenerated for 802 patches.
 
+The 1.11.1 refresh merges upstream canary 0380b1a91 (v1.11.1) on top of that manifest commit. Upstream's author ASIN
+and portrait fixes stop reading a book's AuthorAsins list as an author identity: the name lookup answers only from an
+explicit name-to-ASIN association in the author cache, and an author group's cover comes only from the portrait
+resolved for that name. The stack's own name lookup, which still answered from a single-author, single-ASIN book,
+gives way to upstream's, and the stack tests that pinned that answer now show the book alone declining and the cached
+name answering. The stack's normalized author and series grouping stays. Two pull requests are then merged, both NEW
+to the stack: #1263 (head d96300c73), so Select All selects only the books shown and Delete Selected deletes only the
+selected books shown, replacing the stack's older fix where the store's selectAll took the filtered list (the stack
+keeps its Select All label with the count, and "shown" follows the stack's grouping: every author, every series
+identity); and #1262 (head 30078b4a8), so commas, hyphens and ampersands inside an explicit narrator credit keep the
+title part of the credit. #1018 is not merged again: its published head a1f1a54c2 has the same tree as the head the
+stack already carries (973d4a506).
+
 ## Known differences from the 1.7.4 stack
 
 - A fresh install stores MaxConcurrentIndexerSearches=0. Rolled back to the 1.7.4 stack, such an install searches
@@ -1060,5 +1079,5 @@ the fork-local #914 at 20261112054145, and #1151 at 20261114004926. Upstream add
 which sorts after every fork migration, so a database on the 1.9.2 stack applies it as the one pending migration. 1.10.6 adds
 20261121052354_AddMonitoringQualityProfile, which also sorts after every fork migration, so a database on the 1.10.5 stack
 applies it as the one pending migration. 1.10.7 to 1.11.0 add none, and neither do the PR heads merged in the 1.10.12
-refresh (#1023 and #1151 keep their ids) or #1018's rebased head. The history repoint for a database that ran an earlier stack is recomputed
+refresh (#1023 and #1151 keep their ids) or #1018's rebased head. 1.11.1, #1263 and #1262 add none either. The history repoint for a database that ran an earlier stack is recomputed
 with this build's upgrade packet.
