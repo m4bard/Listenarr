@@ -111,6 +111,15 @@ describe('IndexerFormModal download client binding', () => {
     expect(optionValues(wrapper)).toEqual(['', 'qb-local'])
   })
 
+  it('offers an enabled Deluge client to a torrent indexer', async () => {
+    // The backend selector routes torrent grabs to Deluge, so a tracker must be bindable to it.
+    useConfigurationStore().downloadClientConfigurations.push(client('deluge-local', 'deluge'))
+
+    const wrapper = await mountFor(tracker())
+
+    expect(optionValues(wrapper)).toEqual(['', 'qb-local', 'deluge-local'])
+  })
+
   it('offers the usenet clients to a usenet indexer', async () => {
     const wrapper = await mountFor(
       tracker({ type: 'Usenet', implementation: 'Newznab', name: 'Usenet Indexer' }),
