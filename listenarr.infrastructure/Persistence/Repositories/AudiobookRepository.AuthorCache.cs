@@ -29,66 +29,6 @@ namespace Listenarr.Infrastructure.Persistence.Repositories
     /// </summary>
     public partial class AudiobookRepository
     {
-        /// <summary>
-        /// Answers with a book's author ASIN only where the book pairs the two unambiguously:
-        /// one credited author and one recorded ASIN. AuthorAsins is a deduplicated set of
-        /// successful lookups and is not positionally parallel to Authors, so on any other book
-        /// there is no right answer to return -- the information needed to pick one was never
-        /// stored. Declining is deliberate, and the hits it gives up are the wrong ones.
-        /// </summary>
-        public async Task<string?> GetAuthorAsinByNameAsync(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name)) return null;
-
-            var target = StringUtils.NormalizeAuthorName(name);
-            if (string.IsNullOrWhiteSpace(target)) return null;
-
-            // Materialize first because SQLite cannot translate list-property checks on our JSON-backed columns.
-            var candidates = await _db.Audiobooks
-                .AsNoTracking()
-                .ToListAsync();
-
-            foreach (var b in candidates)
-            {
-                if (b.AuthorAsins == null || b.AuthorAsins.Count == 0 || b.Authors == null || b.Authors.Count == 0)
-                {
-                    continue;
-                }
-
-                // AuthorAsins is a de-duplicated bag, not a positional mirror of Authors. Enrichment
-                // skips any name the metadata source cannot resolve and drops repeats, so position i
-                // in one list says nothing about position i in the other. A book can therefore only
-                // attribute an ASIN to a name when it credits a single author and carries a single
-                // ASIN. Matching any credited name and then taking the first ASIN handed one
-                // author's identifier to every co-author credited on the same book -- and comparing
-                // Authors.Count directly (rather than the distinct normalized count) rejected a book
-                // that credits the same person twice under different casing, which is one author,
-                // not two.
-                var bookAuthors = b.Authors
-                    .Select(StringUtils.NormalizeAuthorName)
-                    .Where(author => !string.IsNullOrWhiteSpace(author))
-                    .Distinct(StringComparer.Ordinal)
-                    .ToList();
-                var bookAsins = b.AuthorAsins
-                    .Where(asin => !string.IsNullOrWhiteSpace(asin))
-                    .Select(asin => asin.Trim())
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                if (bookAuthors.Count != 1 || bookAsins.Count != 1)
-                {
-                    continue;
-                }
-
-                if (bookAuthors[0] == target)
-                {
-                    return bookAsins[0];
-                }
-            }
-
-            return null;
-        }
-
         public async Task<AuthorCacheEntry?> GetCachedAuthorByNameAsync(string name, string region)
         {
             var normalizedName = StringUtils.NormalizeAuthorName(name);
