@@ -4,10 +4,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from './support/test.js'
+import { delugeImage as image, ensureClientImage } from '../../../scripts/lib/e2e-client-images.mjs'
 
 const exec = promisify(execFile)
-const image =
-  'lscr.io/linuxserver/deluge@sha256:52314116ba684ae5cdcbd380758be2a5f7cc866b4235f44ba7af8ff7c35c42b7'
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 
 async function docker(...args: string[]) {
@@ -72,13 +71,10 @@ for (const mapped of [false, true]) {
     await mkdir(join(filesystem, 'deluge-downloads'), { recursive: true })
     await writeFile(join(filesystem, 'deluge-source.wav'), payload)
     await writeFile(join(filesystem, 'deluge-fixture.torrent'), torrent(payload))
-    try {
-      await docker('image', 'inspect', image)
-    } catch {
-      await docker('pull', image)
-    }
+    await ensureClientImage(image)
     await docker(
       'run',
+      '--pull=never',
       '--detach',
       '--name',
       name,
@@ -93,6 +89,7 @@ for (const mapped of [false, true]) {
       image,
     )
     let lastSnapshot: unknown
+    let lastDaemonStatus: unknown
     try {
       const rpc = async <T>(method: string, params: unknown[] = []): Promise<T> => {
         const { stdout } = await docker(
@@ -182,14 +179,30 @@ for (const mapped of [false, true]) {
       })
       const profile = (await profileResponse.json()) as { id: number }
       const root = await listenarr.rootFolder('E2E Library')
+      const title = 'Deluge E2E'
+      const subtitle = 'Separate Subtitle'
+      const destination = mapped
+        ? `${root.path}/Favorites/Custom Destination`
+        : `${root.path}/E2E Author/${title}`
+      const relativeFile = mapped ? `Chapters/${title} - ${subtitle}.wav` : `${title}.wav`
+      const settingsPath = '/api/v1/configuration/settings'
+      const settings = await listenarr.get<Record<string, unknown>>(settingsPath)
+      await listenarr.send('POST', settingsPath, {
+        ...settings,
+        outputPath: root.path,
+        folderNamingPattern: '{Author}/{Title}',
+        fileNamingPattern: mapped ? 'Chapters/{Title} - {Subtitle}' : '{Title}',
+      })
       const bookResponse = await listenarr.send('POST', '/api/v1/library/add', {
-        metadata: { title: 'Deluge E2E', authors: ['E2E Author'], language: 'English' },
+        metadata: { title, subtitle, authors: ['E2E Author'], language: 'English' },
         qualityProfileId: profile.id,
         monitored: false,
         autoSearch: false,
-        destinationPath: `${root.path}/Deluge E2E`,
+        destinationPath: destination,
+        destinationRoot: root.path,
       })
       const { audiobook } = (await bookResponse.json()) as { audiobook: { id: number } }
+      expect((await listenarr.book(audiobook.id)).basePath).toBe(destination)
       const referenceResponse = await listenarr.send(
         'POST',
         '/api/v1/test/downloads/media-reference',
@@ -224,7 +237,10 @@ for (const mapped of [false, true]) {
             `/api/v1/downloads/${downloadId}`,
           )
           expect(download.status).not.toBe('Moved')
-          const book = await listenarr.get<{ files: unknown[] }>(`/api/v1/library/${audiobook.id}`)
+          const book = await listenarr.get<{ basePath: string; files: unknown[] }>(
+            `/api/v1/library/${audiobook.id}`,
+          )
+          expect(book.basePath).toBe(destination)
           expect(book.files).toHaveLength(0)
           expect(Object.values((await pausedSnapshot()).torrents)).toEqual([
             { state: 'Paused', label: 'listenarr', total_done: 0 },
@@ -258,24 +274,51 @@ for (const mapped of [false, true]) {
           { timeout: 30_000 },
         )
         .toBe('Moved')
-      const book = await listenarr.get<{ files: { path: string; size: number }[] }>(
-        `/api/v1/library/${audiobook.id}`,
-      )
-      expect(book.files).toHaveLength(1)
-      expect(book.files[0]!.size).toBe(payload.length)
-      const { stdout } = await docker('exec', app, 'sha256sum', book.files[0]!.path)
-      expect(stdout.split(/\s/)[0]).toBe(hash(payload))
+      // Repeated monitor/import cycles must not create another file or change the
+      // logical book directory, even when the file pattern includes subfolders.
+      for (let cycle = 0; cycle < 3; cycle++) {
+        if (cycle > 0) await listenarr.send('POST', '/api/v1/test/downloads/process')
+        const book = await listenarr.get<{
+          basePath: string
+          files: { path: string; size: number }[]
+        }>(`/api/v1/library/${audiobook.id}`)
+        expect(book.basePath).toBe(destination)
+        expect(book.files).toHaveLength(1)
+        expect(book.files[0]).toMatchObject({
+          path: `${destination}/${relativeFile}`,
+          size: payload.length,
+        })
+        const { stdout } = await docker('exec', app, 'sha256sum', book.files[0]!.path)
+        expect(stdout.split(/\s/)[0]).toBe(hash(payload))
+        expect(
+          (await listenarr.get<{ status: string }>(`/api/v1/downloads/${downloadId}`)).status,
+        ).toBe('Moved')
+      }
       expect(hash(await readFile(join(filesystem, 'deluge-downloads', 'Deluge E2E.wav')))).toBe(
         hash(payload),
       )
       expect(await rpc<string[]>('label.get_labels')).toContain('listenarr')
       if (mapped) expect(await rpc<string[]>('label.get_labels')).toContain('listenarr-imported')
-      const snapshot = await rpc<{ torrents: Record<string, { label: string; state: string }> }>(
-        'web.update_ui',
-        [['label', 'state'], {}],
+      // web.update_ui caches torrent status for 1.5s and can return the pre-import label.
+      // Read the retained torrent directly from the daemon after Listenarr reports Moved.
+      const torrentIds = await rpc<string[]>('core.get_session_state')
+      if (torrentIds.length !== 1)
+        throw new Error(
+          torrentIds.length === 0
+            ? 'Deluge no longer retains the imported torrent: core.get_session_state returned no torrents after Listenarr reported Moved.'
+            : `Deluge should retain exactly one torrent after import, but core.get_session_state returned ${torrentIds.length}: ${JSON.stringify(torrentIds)}`,
+        )
+      const torrentId = torrentIds[0]!
+      const status = await rpc<Partial<{ label: string; state: string }>>(
+        'core.get_torrent_status',
+        [torrentId, ['label', 'state']],
       )
-      expect(Object.values(snapshot.torrents)).toHaveLength(1)
-      expect(Object.values(snapshot.torrents)[0]).toMatchObject({
+      if (Object.keys(status).length === 0)
+        throw new Error(
+          `Deluge no longer reports the retained torrent ${torrentId}: core.get_torrent_status returned an empty status after Listenarr reported Moved.`,
+        )
+      lastDaemonStatus = { torrents: { [torrentId]: status } }
+      expect(status).toMatchObject({
         label: mapped ? 'listenarr-imported' : 'listenarr',
         state: 'Seeding',
       })
@@ -286,6 +329,12 @@ for (const mapped of [false, true]) {
         body: JSON.stringify(lastSnapshot ?? null, null, 2),
         contentType: 'application/json',
       })
+      if (lastDaemonStatus !== undefined) {
+        await test.info().attach('deluge-daemon-status.json', {
+          body: JSON.stringify(lastDaemonStatus, null, 2),
+          contentType: 'application/json',
+        })
+      }
       const logs = await docker('logs', name)
       await test
         .info()

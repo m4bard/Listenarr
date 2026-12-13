@@ -247,6 +247,10 @@ export const useLibraryImportStore = defineStore('libraryImport', () => {
   const scanWarnings = ref<string[]>([])
   const lastScannedAt = ref<string | null>(null)
   const action = ref<'none' | 'move' | 'hardlink/copy'>('none')
+  // The "to" folder of Move and Hardlink / Copy; null until one is chosen
+  const destinationFolderId = ref<number | null>(null)
+  // The quality profile for new books; null until one is chosen
+  const qualityProfileId = ref<number | null>(null)
   const monitor = ref<'none' | 'all'>('all')
   const metadataFetchCount = ref(0)
   const importErrors = ref<string[]>([])
@@ -710,8 +714,10 @@ export const useLibraryImportStore = defineStore('libraryImport', () => {
 
     for (const item of toImport) {
       const match = item.selectedMatch!
+      const importAction = action.value
       try {
         let audiobookId: number
+        let expectedBasePath: string | undefined
         try {
           const metadata = await _enrichMetadata(match)
           const sanitizedMatch = {
@@ -724,10 +730,13 @@ export const useLibraryImportStore = defineStore('libraryImport', () => {
           const { audiobook } = await apiService.addToLibrary(metadata, {
             monitored: monitor.value != 'none',
             qualityProfileId,
-            destinationPath: action.value === 'none' ? item.folderPath : rootFolderPath,
+            ...(importAction === 'none'
+              ? { destinationPath: item.folderPath }
+              : { destinationRoot: rootFolderPath }),
             searchResult: sanitizedMatch,
           })
           audiobookId = audiobook.id
+          expectedBasePath = audiobook.basePath
         } catch (e: unknown) {
           // 409 = book already in library, extract existing audiobook from response body
           const err = e as { status?: number; body?: unknown }
@@ -737,15 +746,12 @@ export const useLibraryImportStore = defineStore('libraryImport', () => {
             const body = typeof err.body === 'string' ? JSON.parse(err.body) : err.body
             if (body?.audiobook?.id) {
               audiobookId = body.audiobook.id
-              // Mutation imports may compatibility-route an existing audiobook to the
-              // selected destination. In-place registration must never rewrite BasePath:
-              // the existing file has to belong to the audiobook's current managed folder.
-              if (action.value !== 'none' && rootFolderPath) {
-                try {
-                  await apiService.updateAudiobook(audiobookId, { basePath: rootFolderPath })
-                } catch {
-                  // Non-critical — import continues, file may go to OutputPath fallback
-                }
+              // Keep authoritative placement, or let the server prepare an empty book
+              // under its filesystem and audiobook locks. Never swallow a failed relocation.
+              if (importAction !== 'none' && rootFolderPath) {
+                expectedBasePath = (
+                  await apiService.prepareLibraryImportDestination(audiobookId, rootFolderPath)
+                ).target
               }
             } else {
               throw e
@@ -754,15 +760,19 @@ export const useLibraryImportStore = defineStore('libraryImport', () => {
             throw e
           }
         }
+        if (importAction !== 'none' && !expectedBasePath?.trim()) {
+          throw new Error('The server did not confirm the audiobook library folder.')
+        }
         const importResult = await apiService.startManualImport({
           path: item.folderPath,
           mode: 'interactive',
-          action: action.value,
-          includeCompanionFiles: action.value !== 'none',
-          cleanupEmptySourceFolders: action.value === 'move',
+          action: importAction,
+          includeCompanionFiles: importAction !== 'none',
+          cleanupEmptySourceFolders: importAction === 'move',
           items: item.sourceFiles.map((fullPath) => ({
             fullPath,
             matchedAudiobookId: audiobookId,
+            ...(importAction !== 'none' ? { expectedBasePath } : {}),
           })),
         })
         const failedResult = importResult.results?.find((result) => !result.success)
@@ -829,6 +839,8 @@ export const useLibraryImportStore = defineStore('libraryImport', () => {
     scanWarnings,
     lastScannedAt,
     action,
+    destinationFolderId,
+    qualityProfileId,
     monitor,
     metadataFetchCount,
     importErrors,

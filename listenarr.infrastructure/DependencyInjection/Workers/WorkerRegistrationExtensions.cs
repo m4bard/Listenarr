@@ -34,7 +34,6 @@ internal static class WorkerRegistrationExtensions
         IConfiguration configuration)
     {
         services.AddSingleton<IScheduledTaskRegistry, ScheduledTaskRegistry>();
-        services.AddSingleton<IWorkerCycleRunner, WorkerCycleRunner>();
 
         // MetadataRefreshOptionsHolder and IMetadataRefreshCoordinator are registered
         // unconditionally in AddMetadataServices instead of here: this method is skipped
@@ -42,13 +41,7 @@ internal static class WorkerRegistrationExtensions
         // gates the foreground API trigger and must remain resolvable either way.
 
         services.AddScanQueueService();
-        services.AddSingleton<MoveScanHandoffRecoveryService>();
-        AddProcessor<ScanJobProcessor, IScanJobProcessor>(services);
-        services.AddHostedService<ScanBackgroundService>();
-
-        services.AddSingleton<AudiobookContentMoveService>();
-        AddProcessor<MoveJobProcessor, IMoveJobProcessor>(services);
-        services.AddHostedService<MoveBackgroundService>();
+        services.AddLibraryMoveAndScanWorkers();
 
         AddHostedProcessor<ImageCacheCleanupProcessor, IImageCacheCleanupProcessor, ImageCacheCleanupService>(services);
         AddHostedProcessor<DownloadMonitorProcessor, IDownloadMonitorProcessor, DownloadMonitorService>(services);
@@ -132,6 +125,21 @@ internal static class WorkerRegistrationExtensions
         services.AddSingleton<IHousekeepingTask, MoveJobHousekeeper>();
 
         AddHostedProcessor<HousekeepingProcessor, IHousekeepingProcessor, HousekeepingService>(services);
+    }
+
+    // Shared by the normal host and isolated library lifecycle tests. The scan
+    // queue is registered by the caller even when hosted services are disabled.
+    public static IServiceCollection AddLibraryMoveAndScanWorkers(this IServiceCollection services)
+    {
+        services.AddSingleton<IWorkerCycleRunner, WorkerCycleRunner>();
+        services.AddSingleton<MoveScanHandoffRecoveryService>();
+        AddProcessor<ScanJobProcessor, IScanJobProcessor>(services);
+        services.AddHostedService<ScanBackgroundService>();
+
+        services.AddSingleton<AudiobookContentMoveService>();
+        AddProcessor<MoveJobProcessor, IMoveJobProcessor>(services);
+        services.AddHostedService<MoveBackgroundService>();
+        return services;
     }
 
     private static void AddProcessor<TProcessor, TContract>(IServiceCollection services)

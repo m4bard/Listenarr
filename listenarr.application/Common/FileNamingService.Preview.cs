@@ -120,7 +120,8 @@ namespace Listenarr.Application.Common
                 Asin = "B0PREVIEW01",
                 SeriesPosition = 2,
                 Year = 2019,
-                BitRate = 128,
+                // Bits per second, as ffprobe reports it; the Quality token renders kilobits.
+                BitRate = 128000,
                 Format = "M4B",
                 DiscNumber = discNumber,
                 TrackNumber = trackNumber
