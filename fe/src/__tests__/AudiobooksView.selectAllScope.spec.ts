@@ -139,19 +139,18 @@ describe('AudiobooksView Select All scope', () => {
     expect([...store.selectedIds].sort()).toEqual([1, 2, 3, 4])
   })
 
-  it('disables Select All when the filter matches nothing', async () => {
+  it('hides Select All when the filter matches nothing', async () => {
     const { wrapper, store, vm } = await mountLibrary()
 
     vm.searchQuery = 'no such book anywhere'
     await wrapper.vm.$nextTick()
     expect(vm.audiobooks).toHaveLength(0)
 
-    const button = findSelectAll(wrapper)
-    expect(button?.exists()).toBe(true)
-    expect(button?.attributes('disabled')).toBeDefined()
+    // #1263 round 4 shows Select All only while there are books shown and none of them selected.
+    expect(findSelectAll(wrapper)?.exists() ?? false).toBe(false)
 
     // Even if it is reached some other way, it must select nothing.
-    await button?.trigger('click')
+    vm.selectAllBooks()
     await wrapper.vm.$nextTick()
     expect(store.selectedIds.size).toBe(0)
   })
