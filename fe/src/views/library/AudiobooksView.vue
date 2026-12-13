@@ -135,20 +135,19 @@
           Clear Selection
         </button>
         <button
-          v-if="selectedCount === 0"
+          v-if="shownBookIds.size > 0 && selectedShownCount === 0"
           class="toolbar-btn"
           data-testid="select-all-audiobooks"
-          :disabled="shownBookIds.size === 0"
           @click="selectAllBooks"
         >
           <PhCheckSquare />
           {{ selectAllLabel }}
         </button>
-        <button v-if="selectedCount > 0" class="toolbar-btn edit-btn" @click="showBulkEdit">
+        <button v-if="selectedShownCount > 0" class="toolbar-btn edit-btn" @click="showBulkEdit">
           <PhPencil />
           Edit Selected
         </button>
-        <button v-if="selectedCount > 0" class="toolbar-btn" @click="showOrganize">
+        <button v-if="selectedShownCount > 0" class="toolbar-btn" @click="showOrganize">
           <PhFolderOpen />
           Organize Selected
         </button>
@@ -161,13 +160,17 @@
           <PhRobot />
           Search Selected ({{ searchTargets.length }})
         </button>
-        <button v-if="selectedCount > 0" class="toolbar-btn repair-btn" @click="showRepair">
+        <button v-if="selectedShownCount > 0" class="toolbar-btn repair-btn" @click="showRepair">
           <PhWrench />
-          Repair Selected ({{ selectedCount }})
+          Repair Selected ({{ selectedShownCount }})
         </button>
-        <button v-if="selectedCount > 0" class="toolbar-btn delete-btn" @click="confirmBulkDelete">
+        <button
+          v-if="selectedShownCount > 0"
+          class="toolbar-btn delete-btn"
+          @click="confirmBulkDelete"
+        >
           <PhTrash />
-          Delete Selected ({{ selectedCount }})
+          Delete Selected ({{ selectedShownCount }})
         </button>
       </div>
       <div class="toolbar-right">
@@ -829,8 +832,8 @@
     <!-- Bulk Edit Modal -->
     <BulkEditModal
       :is-open="showBulkEditModal"
-      :selected-count="selectedCount"
-      :selected-ids="libraryStore.selectedIds"
+      :selected-count="bulkEditIds.size"
+      :selected-ids="bulkEditIds"
       @close="closeBulkEdit"
       @saved="handleBulkEditSaved"
     />
@@ -2115,6 +2118,8 @@ const deleteFolderOnDisk = ref(false)
 const deleteCapabilities = ref<AudiobookDeleteCapabilities | null>(null)
 const qualityProfiles = ref<QualityProfile[]>([])
 const showBulkEditModal = ref(false)
+// The books Bulk Edit acts on, taken when it opens, as Organize and Repair take theirs
+const bulkEditIds = ref<Set<number>>(new Set())
 const showOrganizeModal = ref(false)
 const organizeAudiobookIds = ref<number[]>([])
 // Organize opened by Repair, as its last step
@@ -2602,13 +2607,18 @@ async function executeDelete() {
   }
 }
 
-// The selection outlives a search or filter change and a visit to a collection page, so it can
-// hold books not shown; Delete Selected deletes only the selected books shown
-const selectedShownIds = () =>
-  Array.from(libraryStore.selectedIds).filter((id) => shownBookIds.value.has(id))
+// The selected books shown: what Edit, Organize, Repair and Delete Selected act on and count.
+// The selection is pruned to the books shown once the library has loaded, but until then (or if
+// the store is changed directly) it can hold books not shown, which no bulk action reaches.
+const selectedShownIds = computed(() =>
+  Array.from(libraryStore.selectedIds).filter((id) => shownBookIds.value.has(id)),
+)
+// The bulk action buttons show this count and are hidden when it is zero
+const selectedShownCount = computed(() => selectedShownIds.value.length)
 
 async function confirmBulkDelete() {
-  const counted = selectedShownIds()
+  // Captured before the confirmation is awaited
+  const counted = [...selectedShownIds.value]
   const count = counted.length
   if (count === 0) return
   const hidden = libraryStore.selectedIds.size - count
@@ -2624,7 +2634,7 @@ async function confirmBulkDelete() {
   if (!ok) return
 
   // Of the books counted, those still selected and shown at confirm time: never more than counted
-  const stillShown = new Set(selectedShownIds())
+  const stillShown = new Set(selectedShownIds.value)
   const idsToDelete = counted.filter((id) => stillShown.has(id))
   if (idsToDelete.length === 0) return
   deleting.value = true
@@ -2647,8 +2657,9 @@ const searching = ref<Record<number, boolean>>({})
 const bulkSearchRunning = ref(false)
 
 // What "Search Selected" will actually act on: the selected rows minus any already in
-// flight. Select All scopes selectedIds to the books shown when it is clicked (selectAllBooks);
-// unlike Delete Selected, this does not join against the books shown at action time.
+// flight. Select All scopes selectedIds to the books shown when it is clicked (selectAllBooks),
+// and once the library has loaded a book that stops being shown is deselected; unlike Edit,
+// Organize, Repair and Delete Selected, this does not join against the books shown at action time.
 const searchTargets = computed(() =>
   libraryStore.audiobooks.filter(
     (a) => libraryStore.selectedIds.has(a.id) && !searching.value[a.id],
@@ -2729,6 +2740,7 @@ watch(deleteFilesOnDisk, (checked) => {
 })
 
 function showBulkEdit() {
+  bulkEditIds.value = new Set(selectedShownIds.value)
   showBulkEditModal.value = true
 }
 
@@ -2737,7 +2749,7 @@ function closeBulkEdit() {
 }
 
 function showOrganize() {
-  organizeAudiobookIds.value = Array.from(libraryStore.selectedIds)
+  organizeAudiobookIds.value = [...selectedShownIds.value]
   isOrganizeFromRepair.value = false
   showOrganizeModal.value = true
 }
@@ -2747,7 +2759,7 @@ function closeOrganize() {
 }
 
 function showRepair() {
-  repairAudiobookIds.value = Array.from(libraryStore.selectedIds)
+  repairAudiobookIds.value = [...selectedShownIds.value]
   isRepairResumed.value = false
   showRepairModal.value = true
 }
@@ -2823,6 +2835,19 @@ const shownBookIds = computed(
         .filter((book) => groupBy.value === 'books' || getGroupKeys(book).length > 0)
         .map((book) => book.id),
     ),
+)
+
+// A book that stops being shown is deselected, and stays deselected when it is shown again. Not
+// before the library has loaded: an unloaded library or a failed first fetch shows no books.
+watch(
+  [shownBookIds, () => libraryStore.hasLoaded],
+  ([shown, hasLoaded]) => {
+    if (!hasLoaded) return
+    for (const id of Array.from(libraryStore.selectedIds)) {
+      if (!shown.has(id)) libraryStore.selectedIds.delete(id)
+    }
+  },
+  { immediate: true },
 )
 
 // Select All takes only the books shown, so Edit, Organize, Repair and Delete Selected can't
