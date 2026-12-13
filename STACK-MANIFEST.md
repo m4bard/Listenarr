@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        0380b1a918f32c9d473a6218e00169555a37c3e6
-    base short:  0380b1a91
-    patches:     814
-    version:     1.11.1+m4bard.814
+    base:        8ec37641e95fb9ce8392f43bb6c13ede7ba2eb93
+    base short:  8ec37641e
+    patches:     823
+    version:     1.11.4+m4bard.823
 
 ## Patches, oldest first
 
@@ -823,6 +823,15 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     fc34a9a03  #-    Offer Deluge clients when binding a torrent indexer [new in 1.11.1]
     2ac915c1f  #-    Correct the stall detection client list comment about Deluge [new in 1.11.1]
     8ebb46e26  #-    stack: correct the author cache ASIN comment and separate cache from book scan in a test
+    9f4841f7b  #-    stack: manifest for 0380b1a91 plus 814 patches
+    d1c7e04e9  #-    Merge upstream canary 8ec37641e (v1.11.4) into stack
+    884ca4213  #-    stack: hold the naming tests of the deleted routes to the 1.11.4 contract
+    5cc2873d0  #1263 Merge #1263 round 4 (all four bulk actions act on the selected books shown) into stack [new head in 1.11.4]
+    638487638  #1263 stack: hold the stack's empty-filter Select All spec to #1263 round 4
+    68abd0c1b  #-    stack: rebase the AddMovePlacementCoordinates Designer on the stack model
+    1bcefffc9  #-    stack: move the scan's active-move deferral into the move handoff partial
+    010c3f1e7  #-    stack: hold two naming tests to the shared 1.11.4 token builder
+    0742f5cff  #-    stack: pin the settings preview's Quality token at the sample bit rate
 
 ## How this stack was built
 
@@ -1079,6 +1088,8 @@ indexer ratio, because the label is set after the add. A last stack commit corre
 catalog's cache-row lookup, which still said the ASIN was scanned out of library data, and makes a cached-name test
 tell a cache lookup from a book scan.
 
+The 1.11.4 refresh merges upstream canary 8ec37641e, which brings the maintainer's #579 naming and placement rework: one shared token builder for every naming route, a shared destination planner, BasePath as the sole placement authority, and the move placement coordinates migration. Where the rework covers a stack naming patch, upstream's form is taken: the case-insensitive naming tables (the shared builder keys case insensitively) and the per-route tables of manual import, library add and download import (deleted upstream). The stack keeps one piece of its series-position patch: the audio-metadata route renders the position as the source gave it before the parsed decimal. Upstream's rule that an empty catalogue position is never filled from the track number or the file's tags is adopted. The settings preview stays server-rendered; its sample bit rate is now in bits per second. The scan result again reports durable attributed ownership after upstream's reworked claim step. #1263 moves to its round 4 head dd7660cdf (NEW head, replacing d96300c73): Edit, Organize, Repair and Delete Selected act on and count the selected books shown, and a book that stops being shown is deselected once the library has loaded. The stack's Search Selected keeps its own scope. #1262 (30078b4a8), the symlink import fix and the Deluge fixes are carried unchanged.
+
 ## Known differences from the 1.7.4 stack
 
 - A fresh install stores MaxConcurrentIndexerSearches=0. Rolled back to the 1.7.4 stack, such an install searches
@@ -1099,5 +1110,5 @@ the fork-local #914 at 20261112054145, and #1151 at 20261114004926. Upstream add
 which sorts after every fork migration, so a database on the 1.9.2 stack applies it as the one pending migration. 1.10.6 adds
 20261121052354_AddMonitoringQualityProfile, which also sorts after every fork migration, so a database on the 1.10.5 stack
 applies it as the one pending migration. 1.10.7 to 1.11.0 add none, and neither do the PR heads merged in the 1.10.12
-refresh (#1023 and #1151 keep their ids) or #1018's rebased head. 1.11.1, #1263, #1262 and the Deluge fixes add none either. The history repoint for a database that ran an earlier stack is recomputed
+refresh (#1023 and #1151 keep their ids) or #1018's rebased head. 1.11.1, #1263, #1262 and the Deluge fixes add none either. 1.11.4 adds 20261210142131_AddMovePlacementCoordinates (two nullable MoveJobs columns), which sorts after every fork migration, so a database on the 1.11.1 stack applies it as the one pending migration; its Designer is rebased on the stack model. The history repoint for a database that ran an earlier stack is recomputed
 with this build's upgrade packet.
