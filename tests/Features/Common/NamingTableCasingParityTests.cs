@@ -90,7 +90,8 @@ namespace Listenarr.Tests.Features.Common
             Assert.Contains("The Wonderful Wizard of Oz", segments);
         }
 
-        // LibraryPathPlanner.cs, the directory a book is given when it is added to the library.
+        // AudiobookDestinationPlanner.Render, the directory a book is given when it is added to
+        // the library (the shared planner that replaced the library-add table in 1.11.4).
         [Theory]
         [InlineData("{Author}/{Series}/{Title}")]
         [InlineData("{author}/{series}/{title}")]
@@ -104,9 +105,9 @@ namespace Listenarr.Tests.Features.Common
                 Series = "Land of Oz",
             };
 
-            var relative = LibraryPathPlanner.ComputeAudiobookRelativeDirectoryFromPattern(
+            var relative = AudiobookDestinationPlanner.Render(
                 audiobook,
-                pattern,
+                new ApplicationSettings { FolderNamingPattern = pattern },
                 Naming());
 
             var segments = Segments(relative);

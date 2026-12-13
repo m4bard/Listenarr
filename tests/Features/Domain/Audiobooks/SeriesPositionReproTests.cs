@@ -132,17 +132,16 @@ namespace Listenarr.Tests.Features.Domain.Audiobooks
         }
 
         [Fact]
-        public void AbsentPosition_StillFallsBackToTheTrackNumber()
+        public void AbsentPosition_IsNotFilledFromTheTrackNumber()
         {
-            // The fallback itself is deliberate and must be preserved: a book with no series
-            // position at all should still get the track number. The bug was that a REAL
-            // position was being treated as an absent one.
+            // 1.11.4 contract: an empty series position renders as nothing. The track number
+            // has its own token, ChapterNumber, and no longer stands in for a missing position.
             var metadata = Book(null).CreateBasicAudioMetadata();
             metadata.TrackNumber = 7;
 
-            var name = Naming().ApplyNamingPattern("{SeriesNumber}", metadata, treatAsFilename: true);
+            var name = Naming().ApplyNamingPattern("{Title} - {SeriesNumber}", metadata, treatAsFilename: true);
 
-            Assert.Equal("7", name);
+            Assert.Equal("Test", name);
         }
 
         [Fact]
@@ -194,7 +193,7 @@ namespace Listenarr.Tests.Features.Domain.Audiobooks
         }
 
         // ---------------------------------------------------------------
-        // 3. On the import route, both fields come from ONE source.
+        // 3. On the import route, the position comes from the catalogue alone.
         // ---------------------------------------------------------------
 
         private static AudioMetadata FileTags(decimal? position, string? raw) => new()
@@ -205,67 +204,40 @@ namespace Listenarr.Tests.Features.Domain.Audiobooks
         };
 
         [Fact]
-        public void ImportPosition_TakesBothFieldsFromTheCatalogue_WhenItHasOne()
+        public void ImportPosition_TakesTheCataloguePosition_WhenItHasOne()
         {
-            // The catalogue says "1-4" (an omnibus) and the file's own tags say 3. Deciding
-            // the two fields independently used to give SeriesPositionRaw "1-4" from the
-            // catalogue and SeriesPosition 3 from the file, so the sort key and the label
-            // described different books. The catalogue wins both, or neither.
-            var metadata = DownloadImportService.BuildNamingMetadata(
-                Book("1-4"),
-                FileTags(3m, "3"),
-                "fallback");
+            // The catalogue says "1-4" (an omnibus) and the file's own tags say 3. The import
+            // route renders the catalogue's position as given and never the file's.
+            var tokens = AudiobookNamingTokens.ForBook(Book("1-4"), FileTags(3m, "3"));
 
-            Assert.Equal("1-4", metadata.SeriesPositionRaw);
-            Assert.Null(metadata.SeriesPosition);
+            Assert.Equal("1-4", tokens["SeriesNumber"]);
         }
 
         [Fact]
-        public void ImportPosition_TakesBothFieldsFromTheFile_WhenTheCatalogueHasNone()
+        public void ImportPosition_IsNotFilledFromTheFile_WhenTheCatalogueHasNone()
         {
-            var metadata = DownloadImportService.BuildNamingMetadata(
-                Book(null),
-                FileTags(3m, "3"),
-                "fallback");
+            // 1.11.4 contract: catalogue identity does not depend on the file being imported,
+            // so a book with no position gets none even when the file's tags carry one.
+            var tokens = AudiobookNamingTokens.ForBook(Book(null), FileTags(3m, "3"));
 
-            Assert.Equal("3", metadata.SeriesPositionRaw);
-            Assert.Equal(3m, metadata.SeriesPosition);
+            Assert.Equal(string.Empty, tokens["SeriesNumber"]);
         }
 
         [Fact]
-        public void ImportPosition_SpellsAbsenceAsNull_AndTrimsOnBothRoutes()
+        public void ImportPosition_RendersTrimmed_AndBlankAsAbsent()
         {
-            var absent = DownloadImportService.BuildNamingMetadata(
-                Book(null),
-                FileTags(null, null),
-                "fallback");
+            var naming = Naming();
 
-            // Not string.Empty: absence has one spelling, matching the domain route.
-            Assert.Null(absent.SeriesPositionRaw);
-            Assert.Null(absent.SeriesPosition);
+            Assert.Equal("Test - 2", naming.ApplyNamingPattern(
+                "{Title} - {SeriesNumber}",
+                AudiobookNamingTokens.ForBook(Book("  2  "), FileTags(null, null)),
+                treatAsFilename: true));
 
-            var fromCatalogue = DownloadImportService.BuildNamingMetadata(
-                Book("  2  "),
-                FileTags(null, null),
-                "fallback");
-
-            Assert.Equal("2", fromCatalogue.SeriesPositionRaw);
-            Assert.Equal(2m, fromCatalogue.SeriesPosition);
-
-            var fromFile = DownloadImportService.BuildNamingMetadata(
-                Book(null),
-                FileTags(null, "  1-4  "),
-                "fallback");
-
-            Assert.Equal("1-4", fromFile.SeriesPositionRaw);
-
-            var blankCatalogue = DownloadImportService.BuildNamingMetadata(
-                Book("   "),
-                FileTags(null, "1-4"),
-                "fallback");
-
-            // Whitespace is not a position, so the file still wins.
-            Assert.Equal("1-4", blankCatalogue.SeriesPositionRaw);
+            // Whitespace is not a position, and the file's own does not replace it.
+            Assert.Equal("Test", naming.ApplyNamingPattern(
+                "{Title} - {SeriesNumber}",
+                AudiobookNamingTokens.ForBook(Book("   "), FileTags(null, "1-4")),
+                treatAsFilename: true));
         }
 
         // ---------------------------------------------------------------
