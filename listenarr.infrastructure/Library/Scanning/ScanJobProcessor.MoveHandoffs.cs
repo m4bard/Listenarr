@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Listenarr.Application.Common.Exceptions;
 using Microsoft.Extensions.Logging;
 
 namespace Listenarr.Infrastructure.Library.Scanning;
@@ -9,6 +10,37 @@ public partial class ScanJobProcessor
         string Status,
         string? Error,
         bool MoveOwned);
+
+    /// <summary>
+    /// Checks that the book may be mutated. A move-owned scan that finds a move or a root
+    /// relocation still active is deferred (or superseded) through its handoff instead of
+    /// failing; true means that terminal decision is committed and the job is finished.
+    /// </summary>
+    private async Task<bool> DeferredBehindActiveMoveAsync(ScanJob job, CancellationToken stoppingToken)
+    {
+        try
+        {
+            await _moveQueueService.EnsureFilesystemMutationAllowedAsync(
+                job.AudiobookId, stoppingToken);
+            return false;
+        }
+        catch (ApplicationConflictException exception) when (
+            (exception.Code is "move_already_active" or "root_folder_relocation_active")
+            && job.MoveScanHandoffId is Guid handoffId
+            && _moveScanHandoffStore != null)
+        {
+            await CommitTerminalDecisionAsync(job, async commitToken =>
+            {
+                var deferred = await _moveScanHandoffStore.DeferActiveScanAsync(
+                    handoffId, job.Id,
+                    job.MoveScanAttemptGeneration, _timeProvider.GetUtcNow(), commitToken);
+                return new ScanTerminalDecision(
+                    deferred ? "Deferred" : "Superseded",
+                    null, MoveOwned: true);
+            }, stoppingToken);
+            return true;
+        }
+    }
 
     private async Task<ScanTerminalDecision> RecordScanCompletionAsync(
         IHistoryRepository historyRepository,
