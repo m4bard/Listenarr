@@ -228,9 +228,10 @@ public sealed class AudiobookNamingTokensTests : BaseTests
         var naming = _provider.GetRequiredService<IFileNamingService>();
         var tokens = AudiobookNamingTokens.ForBook(new Audiobook { Title = "The Hobbit", Authors = ["J.R.R. Tolkien"] });
         var nested = new string('[', 4096) + "{Series}" + new string(']', 4096);
-        Assert.Equal("The Hobbit - J.R.R. Tolkien",
+        // The stack writes initials into a path as "J. R. R." (AuthorNameUtils.CanonicalizeForPath).
+        Assert.Equal("The Hobbit - J. R. R. Tolkien",
             naming.ApplyNamingPattern("{Title} " + nested + " - {Author}", tokens, true));
-        Assert.Equal("The Hobbit - J.R.R. Tolkien",
+        Assert.Equal("The Hobbit - J. R. R. Tolkien",
             naming.ApplyNamingPattern("{Title}" + new string(' ', 32768) + "{Series} - {Author}", tokens, true));
     }
 

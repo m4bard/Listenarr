@@ -15,7 +15,6 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-using System.Reflection;
 using Listenarr.Api.Dtos.ManualImport;
 using Listenarr.Tests.Builders;
 using Listenarr.Tests.Common;
@@ -197,9 +196,9 @@ public sealed class ManualImportNamingVariableParityTests : BaseTests
         Assert.DoesNotContain(segments, segment => segment.Contains("__EMPTY_VAR__", StringComparison.Ordinal));
     }
 
-    // The table is meant to be the one RenameService builds. Reading the keys off rename rather
-    // than restating them means this fails when rename grows a token and manual import does not,
-    // which is how the two drifted apart in the first place.
+    // The table is meant to be the one rename builds. Since 1.11.4 every route, rename included,
+    // renders through the shared AudiobookNamingTokens builder, so the keys are read off that
+    // rather than restated: this fails if manual import stops rendering through it.
     [Fact]
     public async Task GeneratePathAsync_BuildsEveryKeyRenameBuilds_EvenWhenTheValueIsUnknown()
     {
@@ -237,18 +236,8 @@ public sealed class ManualImportNamingVariableParityTests : BaseTests
             record => record.Message.Contains("not found in naming pattern", StringComparison.Ordinal));
     }
 
-    private static IReadOnlyList<string> RenameNamingKeys()
-    {
-        var builder = typeof(RenameService).GetMethod(
-            "BuildNamingVariables",
-            BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(builder);
-
-        var table = (Dictionary<string, object>)builder.Invoke(
-            null,
-            [new Audiobook { Title = "The Wonderful Wizard of Oz" }, null, null, 1, false])!;
-        return [.. table.Keys];
-    }
+    private static IReadOnlyList<string> RenameNamingKeys() =>
+        [.. AudiobookNamingTokens.ForBook(new Audiobook { Title = "The Wonderful Wizard of Oz" }).Keys];
 
     private sealed class CapturingLogger<T> : ILogger<T>
     {
