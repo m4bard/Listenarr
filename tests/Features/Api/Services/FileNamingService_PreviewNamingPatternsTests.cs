@@ -40,6 +40,20 @@ namespace Listenarr.Tests.Features.Api.Services
         }
 
         [Fact]
+        public void PreviewNamingPatterns_QualityToken_ShowsTheSampleBitRateInKilobits()
+        {
+            // Since 1.11.4 the Quality token reads the bit rate as bits per second, as ffprobe
+            // reports it, and renders kilobits. A sample still given in kilobits showed "0kbps".
+            var preview = _service.PreviewNamingPatterns(
+                folderPattern: "{Quality}",
+                filePattern: "{Quality}",
+                multiFilePattern: "{Quality} {ChapterNumber}");
+
+            Assert.Equal("128kbps", preview.FolderExample);
+            Assert.Equal("128kbps.m4b", preview.SingleFileExample);
+        }
+
+        [Fact]
         public void PreviewNamingPatterns_LowercaseTokenName_ResolvesTheSameAsTheCanonicalCasing()
         {
             // Correction to the tracker item, measured rather than assumed: the item describes
