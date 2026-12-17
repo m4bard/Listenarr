@@ -231,6 +231,28 @@ describe('AudiobooksView bulk automatic search', () => {
     expect(searchedIds).not.toContain(4)
   })
 
+  it('searches the raw selection, including selected books the current filter hides', async () => {
+    const { wrapper, store, vm } = await mountLibrary()
+
+    store.selectedIds.add(1)
+    store.selectedIds.add(3)
+    vm.searchQuery = 'Stevenson'
+    await wrapper.vm.$nextTick()
+    expect(vm.audiobooks.map((b) => b.id).sort()).toEqual([1, 2])
+    expect(vm.searchTargets.map((b) => b.id).sort()).toEqual([1, 3])
+
+    vi.useFakeTimers()
+    try {
+      const runPromise = vm.confirmBulkSearch()
+      await vi.runAllTimersAsync()
+      await runPromise
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(searchAndDownload.mock.calls.map((c) => c[0]).sort()).toEqual([1, 3])
+  })
+
   it('honours the spacing between searches so one click cannot burst the indexers', async () => {
     // Mount under real timers first: mountLibrary awaits a real setTimeout(0) internally,
     // which never resolves once fake timers are installed ahead of it.

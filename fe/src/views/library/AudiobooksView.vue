@@ -165,7 +165,7 @@
         <button
           v-if="selectedCount > 0"
           class="toolbar-btn"
-          :disabled="bulkSearchRunning"
+          :disabled="bulkSearchRunning || !libraryReady"
           @click="confirmBulkSearch"
         >
           <PhRobot />
