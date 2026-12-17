@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        afff241c345fa45611be1109430db85f8c4ddab3
-    base short:  afff241c3
-    patches:     825
-    version:     1.11.5+m4bard.825
+    base:        09bf99da3d60bf7e2d77e88d4878cc8c4ac780f8
+    base short:  09bf99da3
+    patches:     827
+    version:     1.11.6+m4bard.827
 
 ## Patches, oldest first
 
@@ -834,6 +834,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     0742f5cff  #-    stack: pin the settings preview's Quality token at the sample bit rate
     77757b59a  #-    stack: manifest for 8ec37641e plus 823 patches
     a56a94dde  #-    Merge upstream canary afff241c3 (v1.11.5) into stack
+    f57685b1f  #-    stack: manifest for afff241c3 plus 825 patches
+    efa96a289  #-    Merge upstream canary 09bf99da3 (v1.11.6) into stack
 
 ## How this stack was built
 
@@ -1093,6 +1095,7 @@ tell a cache lookup from a book scan.
 The 1.11.4 refresh merges upstream canary 8ec37641e, which brings the maintainer's #579 naming and placement rework: one shared token builder for every naming route, a shared destination planner, BasePath as the sole placement authority, and the move placement coordinates migration. Where the rework covers a stack naming patch, upstream's form is taken: the case-insensitive naming tables (the shared builder keys case insensitively) and the per-route tables of manual import, library add and download import (deleted upstream). The stack keeps one piece of its series-position patch: the audio-metadata route renders the position as the source gave it before the parsed decimal. Upstream's rule that an empty catalogue position is never filled from the track number or the file's tags is adopted. The settings preview stays server-rendered; its sample bit rate is now in bits per second. The scan result again reports durable attributed ownership after upstream's reworked claim step. #1263 moves to its round 4 head dd7660cdf (NEW head, replacing d96300c73): Edit, Organize, Repair and Delete Selected act on and count the selected books shown, and a book that stops being shown is deselected once the library has loaded. The stack's Search Selected keeps its own scope. #1262 (30078b4a8), the symlink import fix and the Deluge fixes are carried unchanged.
 
 The 1.11.5 refresh merges upstream canary afff241c3, whose only content change is the maintainer's rebased copy of #1263 round 4 (merged upstream as the four commits 6a1eb661f to c545f4fc7) plus the version bump. The stack already carried the same content through the dd7660cdf merge, so the two conflicted files (AudiobooksView.vue and its spec) are resolved to the stack's existing form: upstream's plus the stack's own Search Selected, Select All label, grouped view and spec holds. #1263 is now in upstream, so the carry of dd7660cdf is no longer a carried patch, and the history keeps it for the linear count. No migration is added.
+The 1.11.6 refresh merges upstream canary 09bf99da3: six front-end commits by a contributor that guard the library page while the library loads or has failed (the bulk actions and Repair are disabled until it is ready, a single delete rechecks the library state, and the collection page gets the same guard) plus the version bump. Two files conflicted. AudiobooksView.vue: upstream's disabled-while-not-ready form is taken for Repair Selected; the stack's Search Selected button next to it is kept as it was (it still acts on the raw selection and is not disabled by the load guard). CollectionView.spec.ts: the stack's author-page language and series tests and upstream's new load-guard tests were both kept. No backend change, no migration.
 
 ## Known differences from the 1.7.4 stack
 
