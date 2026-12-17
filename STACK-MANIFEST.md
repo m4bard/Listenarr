@@ -4,8 +4,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
     base:        09bf99da3d60bf7e2d77e88d4878cc8c4ac780f8
     base short:  09bf99da3
-    patches:     827
-    version:     1.11.6+m4bard.827
+    patches:     828
+    version:     1.11.6+m4bard.828
 
 ## Patches, oldest first
 
@@ -836,6 +836,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     a56a94dde  #-    Merge upstream canary afff241c3 (v1.11.5) into stack
     f57685b1f  #-    stack: manifest for afff241c3 plus 825 patches
     efa96a289  #-    Merge upstream canary 09bf99da3 (v1.11.6) into stack
+    47f6c30d1  #-    stack: manifest for 09bf99da3 plus 827 patches
 
 ## How this stack was built
 
@@ -1096,6 +1097,8 @@ The 1.11.4 refresh merges upstream canary 8ec37641e, which brings the maintainer
 
 The 1.11.5 refresh merges upstream canary afff241c3, whose only content change is the maintainer's rebased copy of #1263 round 4 (merged upstream as the four commits 6a1eb661f to c545f4fc7) plus the version bump. The stack already carried the same content through the dd7660cdf merge, so the two conflicted files (AudiobooksView.vue and its spec) are resolved to the stack's existing form: upstream's plus the stack's own Search Selected, Select All label, grouped view and spec holds. #1263 is now in upstream, so the carry of dd7660cdf is no longer a carried patch, and the history keeps it for the linear count. No migration is added.
 The 1.11.6 refresh merges upstream canary 09bf99da3: six front-end commits by a contributor that guard the library page while the library loads or has failed (the bulk actions and Repair are disabled until it is ready, a single delete rechecks the library state, and the collection page gets the same guard) plus the version bump. Two files conflicted. AudiobooksView.vue: upstream's disabled-while-not-ready form is taken for Repair Selected; the stack's Search Selected button next to it is kept as it was (it still acts on the raw selection and is not disabled by the load guard). CollectionView.spec.ts: the stack's author-page language and series tests and upstream's new load-guard tests were both kept. No backend change, no migration.
+
+The 1.11.6 build .828 adds one front-end patch on top of the published .827: Search Selected is disabled while the library is loading or after a failed refresh, with the same libraryReady guard as Edit, Organize, Repair and Delete Selected. Its scope stays the raw selection, now pinned by a spec that includes selected books the current filter hides. No backend change, no migration.
 
 ## Known differences from the 1.7.4 stack
 

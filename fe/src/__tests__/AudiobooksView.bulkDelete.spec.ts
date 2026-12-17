@@ -623,6 +623,22 @@ describe('AudiobooksView bulk actions while the library is not on screen', () =>
     expect(actions.map((label) => disabled(wrapper, label))).toEqual([false, false, false, false])
   })
 
+  it('disables Search Selected after a failed refresh and while a refresh is loading, and enables it when ready', async () => {
+    const wrapper = await mountView()
+    await toolbarButton(wrapper, 'Select All').trigger('click')
+    expect(disabled(wrapper, 'Search Selected')).toBe(false)
+
+    libraryReplies.push(failure)
+    await refresh(wrapper)
+    expect(disabled(wrapper, 'Search Selected')).toBe(true)
+
+    const answer = holdLibraryReply()
+    await refresh(wrapper)
+    expect(disabled(wrapper, 'Search Selected')).toBe(true)
+    await answer(ok())
+    expect(disabled(wrapper, 'Search Selected')).toBe(false)
+  })
+
   it('deletes nothing when a refresh fails while the confirmation is open', async () => {
     const wrapper = await mountView()
     await toolbarButton(wrapper, 'Select All').trigger('click')
