@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        09bf99da3d60bf7e2d77e88d4878cc8c4ac780f8
-    base short:  09bf99da3
-    patches:     828
-    version:     1.11.6+m4bard.828
+    base:        7a85c6e4dc28ea2da7d87b42a18ed34703991ef1
+    base short:  7a85c6e4d
+    patches:     829
+    version:     1.11.8+m4bard.829
 
 ## Patches, oldest first
 
@@ -837,6 +837,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     f57685b1f  #-    stack: manifest for afff241c3 plus 825 patches
     efa96a289  #-    Merge upstream canary 09bf99da3 (v1.11.6) into stack
     47f6c30d1  #-    stack: manifest for 09bf99da3 plus 827 patches
+    8653d57a1  #-    fe: disable Search Selected while the library is loading or failed; pin raw-selection scope
 
 ## How this stack was built
 
@@ -1099,6 +1100,8 @@ The 1.11.5 refresh merges upstream canary afff241c3, whose only content change i
 The 1.11.6 refresh merges upstream canary 09bf99da3: six front-end commits by a contributor that guard the library page while the library loads or has failed (the bulk actions and Repair are disabled until it is ready, a single delete rechecks the library state, and the collection page gets the same guard) plus the version bump. Two files conflicted. AudiobooksView.vue: upstream's disabled-while-not-ready form is taken for Repair Selected; the stack's Search Selected button next to it is kept as it was (it still acts on the raw selection and is not disabled by the load guard). CollectionView.spec.ts: the stack's author-page language and series tests and upstream's new load-guard tests were both kept. No backend change, no migration.
 
 The 1.11.6 build .828 adds one front-end patch on top of the published .827: Search Selected is disabled while the library is loading or after a failed refresh, with the same libraryReady guard as Edit, Organize, Repair and Delete Selected. Its scope stays the raw selection, now pinned by a spec that includes selected books the current filter hides. No backend change, no migration.
+
+The 1.11.8 refresh merges upstream canary 7a85c6e4d (the v1.11.7 and v1.11.8 canary builds): the maintainer's case-insensitive blacklist-extension fix for #1282 (the stack already carries the equivalent #110 fix, 3528cf119, so the merge keeps the stack's NormalizeExtensions form of FileUtils.IsBlacklistedFile and takes upstream's new tests), a contributor's author-catalogue search performance change (AudibleAuthorCatalogWorkflow, AudibleService, AudibleAuthorPageCollector with a spec), and version bumps. No migration is added.
 
 ## Known differences from the 1.7.4 stack
 
