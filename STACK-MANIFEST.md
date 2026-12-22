@@ -4,8 +4,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
     base:        12a37e805dc7fa2dd19acc4df755d8eb75e23309
     base short:  12a37e805
-    patches:     834
-    version:     1.11.10+m4bard.834
+    patches:     836
+    version:     1.11.10+m4bard.836
 
 ## Patches, oldest first
 
@@ -843,6 +843,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     ecbc4810f  #-    qbittorrent removal: log no presence-check body or torrent identifier
     565936201  #-    fe: use upstream's API error message helper in the notification test handlers
     f606b919f  #-    tests: fit stack logging tests to upstream's credential-safe diagnostics
+    68362cc00  #-    stack: manifest for 12a37e805 plus 834 patches
+    be5bd1f7d  #-    tests: pin that a Torznab transport failure logs its type, not its message
 
 ## How this stack was built
 
