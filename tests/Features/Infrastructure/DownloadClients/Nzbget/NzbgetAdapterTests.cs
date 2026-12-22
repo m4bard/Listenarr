@@ -3860,6 +3860,8 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
                 CanonicalNzbId = "503",
                 Title = "Failed Book",
                 RawStatus = status,
+                DeleteStatus = string.Empty,
+                MarkStatus = string.Empty,
                 Outcome = NzbgetHistoryOutcome.Failed,
                 Category = "audiobooks",
                 FinalDir = string.Empty,

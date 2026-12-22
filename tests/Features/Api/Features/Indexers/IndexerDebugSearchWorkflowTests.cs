@@ -26,7 +26,7 @@ public sealed class IndexerDebugSearchWorkflowTests : BaseTests
                 throw new HttpRequestException(marker, new Exception(marker), HttpStatusCode.ServiceUnavailable);
             return Task.FromResult(response);
         }));
-        var workflow = new IndexerDebugSearchWorkflow(http, logs);
+        var workflow = new IndexerDebugSearchWorkflow(Mock.Of<IHttpClientFactory>(f => f.CreateClient(It.IsAny<string>()) == http), new PassThroughIndexerRequestGate(TimeProvider.System), logs);
         var context = new DefaultHttpContext();
         context.Request.Scheme = "http";
         context.Request.Host = new HostString("example.com");

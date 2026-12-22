@@ -153,7 +153,7 @@ namespace Listenarr.Tests.Features.Application.Downloads.Queue
             var tracked = Assert.Single(await _downloadRepository.GetActiveAsync());
             Assert.Equal(externalId, tracked.GetExternalId());
             var logs = new CredentialLogRecorder<DownloadOrphanCleanupService>();
-            var service = new DownloadOrphanCleanupService(_downloadRepository, _metricsMock.Object, logs);
+            var service = new DownloadOrphanCleanupService(_downloadRepository, Mock.Of<IDownloadHistoryService>(), _metricsMock.Object, logs);
 
             await service.RemoveOrphansAsync(client, CreateLiveSnapshot(client, []), [], [tracked]);
 

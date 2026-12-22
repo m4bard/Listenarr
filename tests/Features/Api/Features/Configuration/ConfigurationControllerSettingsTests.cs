@@ -33,7 +33,7 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
             config.Setup(service => service.SaveApplicationSettingsAsync(It.IsAny<ApplicationSettings>()))
                 .Callback<ApplicationSettings>(settings => Assert.Equal(secret, settings.DiscordBotToken))
                 .ThrowsAsync(new InvalidOperationException(secret));
-            var controller = new SettingsController(config.Object, logs, Mock.Of<IHubBroadcaster>());
+            var controller = new SettingsController(config.Object, logs, Mock.Of<IHubBroadcaster>(), Mock.Of<Listenarr.Application.Downloads.Contracts.IFileNamingService>());
 
             var result = await controller.SaveApplicationSettings(new ApplicationSettings
             {

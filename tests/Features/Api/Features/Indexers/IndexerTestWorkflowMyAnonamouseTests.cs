@@ -126,7 +126,7 @@ public sealed class IndexerTestWorkflowMyAnonamouseTests : BaseTests
             if (!remoteXml) throw new HttpRequestException(marker, null, System.Net.HttpStatusCode.ServiceUnavailable);
             return Task.FromResult(response);
         }));
-        var workflow = new IndexerTestWorkflow(Mock.Of<IIndexerRepository>(), http, logs);
+        var workflow = new IndexerTestWorkflow(Mock.Of<IIndexerRepository>(), Mock.Of<IHttpClientFactory>(f => f.CreateClient(It.IsAny<string>()) == http), new PassThroughIndexerRequestGate(TimeProvider.System), logs);
         var result = await workflow.TestGenericIndexerAsync(indexer, persist: false);
         Assert.False(result.Succeeded);
         Assert.Equal(remoteXml ? "Authentication failed: Invalid API Key (code=100)" : "HTTP 503", indexer.LastTestError);

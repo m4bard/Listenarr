@@ -19,7 +19,7 @@ public sealed class SystemLogExportTests : BaseTests
         service.Setup(s => s.GetLogFilePath()).Returns(path);
         fs.Setup(s => s.FileExists(path)).Returns(true);
         fs.Setup(s => s.OpenSharedRead(path)).Returns(() => new MemoryStream(bytes, writable: false));
-        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             Mock.Of<ILogger<SystemController>>(), fs.Object);
 
         var exported = await ReadExportAsync(controller);
@@ -38,7 +38,7 @@ public sealed class SystemLogExportTests : BaseTests
         };
         service.Setup(s => s.GetLogFilePath()).Returns("missing.log");
         service.Setup(s => s.GetRecentLogs(It.IsAny<int>())).Returns(entries);
-        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             Mock.Of<ILogger<SystemController>>(), fs.Object);
 
         Assert.Equal(entries, Assert.IsType<OkObjectResult>(controller.GetLogs().Result).Value);
@@ -85,7 +85,7 @@ public sealed class SystemLogExportTests : BaseTests
         service.Setup(s => s.GetRecentLogs(It.IsAny<int>())).Returns(entries);
         fs.Setup(s => s.FileExists(path)).Returns(storedFile);
         fs.Setup(s => s.OpenSharedRead(path)).Returns(() => new MemoryStream(bytes, writable: false));
-        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             Mock.Of<ILogger<SystemController>>(), fs.Object);
 
         var exported = System.Text.Encoding.UTF8.GetString(
@@ -132,7 +132,7 @@ public sealed class SystemLogExportTests : BaseTests
         service.Setup(s => s.GetLogFilePath()).Returns(path);
         fs.Setup(s => s.FileExists(path)).Returns(true);
         fs.Setup(s => s.OpenSharedRead(path)).Returns(() => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(raw), writable: false));
-        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             Mock.Of<ILogger<SystemController>>(), fs.Object);
 
         var exported = System.Text.Encoding.UTF8.GetString(await ReadExportAsync(controller));
@@ -154,7 +154,7 @@ public sealed class SystemLogExportTests : BaseTests
         fs.SetupSequence(s => s.OpenSharedRead(path))
             .Returns(firstInput)
             .Returns(secondInput);
-        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             Mock.Of<ILogger<SystemController>>(), fs.Object);
 
         var first = System.Text.Encoding.UTF8.GetString(await ReadExportAsync(controller));
@@ -172,7 +172,7 @@ public sealed class SystemLogExportTests : BaseTests
         service.Setup(s => s.GetLogFilePath()).Throws(new IOException(secret));
         service.Setup(s => s.GetRecentLogs(It.IsAny<int>())).Throws(new IOException(secret));
         var logs = new CredentialLogRecorder<SystemController>();
-        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             logs, Mock.Of<IFileSystem>());
 
         var result = export ? await controller.DownloadLogs() : controller.GetLogs().Result;
@@ -642,7 +642,7 @@ public sealed class SystemLogExportTests : BaseTests
         {
             await File.WriteAllTextAsync(path, "Destination=http://local-fixture:8080/api\n");
             service.Setup(s => s.GetLogFilePath()).Returns(path);
-            var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+            var controller = new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
                 Mock.Of<ILogger<SystemController>>(), new LocalFileSystem());
 
             var result = Assert.IsType<FileStreamResult>(await controller.DownloadLogs());
@@ -672,7 +672,7 @@ public sealed class SystemLogExportTests : BaseTests
         fs.Setup(f => f.FileExists(path)).Returns(true);
         fs.Setup(f => f.OpenSharedRead(path)).Returns(input);
         fs.Setup(f => f.CreateTemporaryStream()).Returns(output);
-        return (new SystemController(service.Object, Mock.Of<ISystemReadinessService>(),
+        return (new SystemController(service.Object, Mock.Of<ISystemReadinessService>(), Mock.Of<IAppMetricsSnapshotProvider>(),
             Mock.Of<ILogger<SystemController>>(), fs.Object), fs);
     }
 

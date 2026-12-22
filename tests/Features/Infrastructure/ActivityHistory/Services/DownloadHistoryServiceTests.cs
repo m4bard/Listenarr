@@ -55,7 +55,7 @@ namespace Listenarr.Tests.Features.Infrastructure.ActivityHistory.Services
             const string marker = "synthetic-history-private-passkey";
             var externalId = "https://tracker.example/announce?passkey=" + marker;
             var logs = new Listenarr.Tests.Common.CredentialLogRecorder<DownloadHistoryService>();
-            var service = new DownloadHistoryService(_context, logs);
+            var service = new DownloadHistoryService(_context, logs, _adapterFactory.Object);
             await service.RecordGrabbedAsync(externalId, "client-1", "Fixture", DownloadProtocol.Torrent);
             await service.RecordDownloadCompleteAsync(externalId, "client-1", "Fixture");
             await service.RecordDownloadFailedAsync(externalId, "client-1", "Fixture", marker);

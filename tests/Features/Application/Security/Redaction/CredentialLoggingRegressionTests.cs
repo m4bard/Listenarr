@@ -62,7 +62,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         Assert.Contains(Capability, Assert.Single(results).TorrentUrl);
         var announce = "https://tracker.example.com/announce?passkey=" + Uri.EscapeDataString(Key);
         var bytes = Encoding.UTF8.GetBytes("d8:announce" + announce.Length + ":" + announce + "4:infod4:name1:x6:lengthi1eee");
-        var service = new MyAnonamouseTorrentPreparationService(null!, null!, null!, logs);
+        var service = new MyAnonamouseTorrentPreparationService(null!, null!, null!, null!, logs);
         var rewritten = (byte[])typeof(MyAnonamouseTorrentPreparationService).GetMethod("RewriteTrackerHosts", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(service, ["audit", bytes, new Uri("https://tracker.example.com/torrent"), new Uri("https://tracker.example.com")])!;
         Assert.Equal(bytes, rewritten);
@@ -92,7 +92,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         });
         var indexer = new IndexerBuilder().WithName("audit").WithType("Torrent").WithImplementation("Torznab")
             .WithUrl("https://indexer.example.com").WithApiKey(Key).Build();
-        var results = await new TorznabNewznabSearchProvider(http, logs).SearchAsync(indexer, "audit");
+        var results = await new TorznabNewznabSearchProvider(http, new PassThroughIndexerRequestGate(TimeProvider.System), logs).SearchResultsAsync(indexer, "audit");
         Assert.Contains(Uri.EscapeDataString(Key), requestUrl);
         if (outcome == "valid") Assert.Contains(Capability, Assert.Single(results).TorrentUrl);
         else Assert.Empty(results);
@@ -270,7 +270,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         var magnet = "magnet:?xt=urn:btih:0123456789012345678901234567890123456789&tr=https://tracker.example.com/" + Capability;
         var submission = new PreparedTorrentSubmission("audit", "", "", "audit", null, null, 1, magnet,
             "0123456789012345678901234567890123456789", null, magnet, null, []);
-        var workflow = new TransmissionAddWorkflow(new TransmissionRpcClient(factory.Object, "audit", logs), logs);
+        var workflow = new TransmissionAddWorkflow(new TransmissionRpcClient(factory.Object, "audit", logs), logs, Mock.Of<ISeedCriteriaResolver>());
         var failure = await Assert.ThrowsAsync<Exception>(() => workflow.AddAsync(
             new DownloadClientConfigurationBuilder().Build(), submission, CancellationToken.None));
         Assert.DoesNotContain(Capability, failure.ToString());
@@ -292,8 +292,8 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
             if (disconnect) throw new HttpRequestException(Key, new Exception(Capability));
             return Task.FromResult(response);
         });
-        var downloader = new Listenarr.Infrastructure.Torrents.TorrentFileDownloader(logs, () => api, (_, _) => Task.CompletedTask);
-        await downloader.DownloadAsync("https://tracker.example.com/" + Capability + "?passkey=" + Uri.EscapeDataString(Key));
+        var downloader = new Listenarr.Infrastructure.Torrents.TorrentFileDownloader(logs, new StubHttpClientFactory(api), new PassThroughIndexerRequestGate(TimeProvider.System), (_, _) => Task.CompletedTask);
+        await downloader.DownloadAsync("https://tracker.example.com/" + Capability + "?passkey=" + Uri.EscapeDataString(Key), null);
         Assert.Equal(1, api.GetCallCount());
         Assert.Contains(Capability, api.GetLastRequest().RequestUri!.AbsoluteUri);
         logs.AssertNoCredentials(Key, Capability);
@@ -334,7 +334,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         queue.Setup(q => q.GetQueueAsync()).ReturnsAsync(new List<QueueItem>());
         var logs = new CredentialLogRecorder<Listenarr.Application.Downloads.Cleanup.DownloadRemovalWorkflow>();
         var workflow = new Listenarr.Application.Downloads.Cleanup.DownloadRemovalWorkflow(config.Object, repository.Object,
-            gateway.Object, queue.Object, logs);
+            gateway.Object, queue.Object, Mock.Of<IDownloadHistoryService>(), logs);
 
         Assert.True(await workflow.RemoveAsync(externalId, client.Id));
         gateway.Verify(g => g.RemoveAsync(client, externalId, false, It.IsAny<CancellationToken>()), Times.Once);
@@ -358,7 +358,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         const string hash = "0123456789012345678901234567890123456789";
         var magnet = "magnet:?xt=urn:btih:" + hash;
         var submission = new PreparedTorrentSubmission("audit", "", "", "audit", null, null, 1, magnet, hash, null, magnet, null, []);
-        var workflow = new TransmissionAddWorkflow(new TransmissionRpcClient(factory.Object, "audit", logs), logs);
+        var workflow = new TransmissionAddWorkflow(new TransmissionRpcClient(factory.Object, "audit", logs), logs, Mock.Of<ISeedCriteriaResolver>());
         var result = await workflow.AddAsync(new DownloadClientConfigurationBuilder().Build(), submission, CancellationToken.None);
         Assert.Equal(externalId, result.ExternalId);
         Assert.Equal(duplicate, result.WasDuplicate);
@@ -852,12 +852,16 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
         var store = new DownloadCachedTorrentStore(cache, Mock.Of<ILogger<DownloadCachedTorrentStore>>());
         var logs = new CredentialLogRecorder<MyAnonamouseTorrentPreparationService>();
-        var service = new MyAnonamouseTorrentPreparationService(repository.Object, factory.Object, store, logs);
+        // The stack moved the torrent request loop into MyAnonamouseTorrentFetcher; its log lines are checked too.
+        var fetcherLogs = new CredentialLogRecorder<MyAnonamouseTorrentFetcher>();
+        var fetcher = new MyAnonamouseTorrentFetcher(repository.Object, new PassThroughIndexerRequestGate(TimeProvider.System), fetcherLogs);
+        var service = new MyAnonamouseTorrentPreparationService(repository.Object, factory.Object, fetcher, store, logs);
         var result = new SearchResult { Title = "Fixture", IndexerId = 1, TorrentUrl = "https://example.com/tor/download.php/" + Capability };
         await service.PrepareAsync(result, "fixture");
         Assert.NotEmpty(result.TorrentFileContent!);
         Assert.Contains(logs.Lines, line => line.Contains("MediaCategory=other", StringComparison.Ordinal));
         logs.AssertNoCredentials(Key, Capability, marker);
+        fetcherLogs.AssertNoCredentials(Key, Capability, marker);
     }
 
     [Fact]
@@ -932,7 +936,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         var indexer = new IndexerBuilder().WithName("audit").WithType("Torrent").WithImplementation("Torznab")
             .WithUrl("https://althub.example.com").WithApiKey(Key).Build();
 
-        var results = await new TorznabNewznabSearchProvider(http, logs).SearchAsync(indexer, "audit");
+        var results = await new TorznabNewznabSearchProvider(http, new PassThroughIndexerRequestGate(TimeProvider.System), logs).SearchResultsAsync(indexer, "audit");
 
         var result = Assert.Single(results);
         Assert.Equal(magnet, result.MagnetLink);
@@ -968,7 +972,7 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
     public void MyAnonamouseTorrentPreparation_DoesNotLogTrackerHostsOrIp()
     {
         var logs = new CredentialLogRecorder<MyAnonamouseTorrentPreparationService>();
-        var service = new MyAnonamouseTorrentPreparationService(null!, null!, null!, logs);
+        var service = new MyAnonamouseTorrentPreparationService(null!, null!, null!, null!, logs);
         var method = typeof(MyAnonamouseTorrentPreparationService)
             .GetMethod("RewriteTrackerHosts", BindingFlags.Instance | BindingFlags.NonPublic)!;
         static byte[] TorrentWithAnnounce(string announce) =>
