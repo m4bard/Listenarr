@@ -99,6 +99,21 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         logs.AssertNoCredentials(Key, Capability);
     }
 
+    [Fact]
+    public async Task Torznab_TransportFailureLogsTheExceptionTypeNotItsMessage()
+    {
+        // A transport failure can carry the request URL, query key included, in its message.
+        var logs = new CredentialLogRecorder<TorznabNewznabSearchProvider>();
+        using var http = CreateClient(request => throw new HttpRequestException(
+            "Connection refused (" + request.RequestUri!.AbsoluteUri + ") " + Capability, null, HttpStatusCode.ServiceUnavailable));
+        var indexer = new IndexerBuilder().WithName("audit").WithType("Torrent").WithImplementation("Torznab")
+            .WithUrl("https://indexer.example.com").WithApiKey(Key).Build();
+        var results = await new TorznabNewznabSearchProvider(http, new PassThroughIndexerRequestGate(TimeProvider.System), logs).SearchResultsAsync(indexer, "audit");
+        Assert.Empty(results);
+        Assert.Contains(logs.Lines, line => line.Contains(nameof(HttpRequestException), StringComparison.Ordinal));
+        logs.AssertNoCredentials(Key, Capability);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("upstream response includes unregistered-capability-token")]
