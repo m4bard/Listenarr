@@ -42,14 +42,17 @@ namespace Listenarr.Tests.Features.Infrastructure.Logging
 
             await probe.ProbeAsync("https://covers.example.com/cover.jpg?X-Signature=abc123");
 
+            // Upstream logs the exception type only: no URL, no query and no exception object.
             var entry = Assert.Single(logger.Entries);
-            Assert.Contains("https://covers.example.com/cover.jpg", entry.Message);
+            Assert.Contains(nameof(HttpRequestException), entry.Message);
+            Assert.DoesNotContain("covers.example.com", entry.Message);
             Assert.DoesNotContain("X-Signature", entry.Message);
-            Assert.IsType<HttpRequestException>(entry.Exception);
+            Assert.DoesNotContain('\n', entry.Message);
+            Assert.Null(entry.Exception);
         }
 
         [Fact]
-        public async Task CoverProbeSuccess_LogsNothing()
+        public async Task CoverProbeNotFound_LogsOnlyTheStatus()
         {
             var logger = new RecordingLogger();
             var probe = new ImageSharpCoverImageProbe(
@@ -59,7 +62,10 @@ namespace Listenarr.Tests.Features.Infrastructure.Logging
             var dimensions = await probe.ProbeAsync("https://covers.example.com/cover.jpg?X-Signature=abc123");
 
             Assert.Null(dimensions);
-            Assert.Empty(logger.Entries);
+            var entry = Assert.Single(logger.Entries);
+            Assert.Contains("Status=404", entry.Message);
+            Assert.DoesNotContain("covers.example.com", entry.Message);
+            Assert.DoesNotContain("X-Signature", entry.Message);
         }
 
         private sealed class TypedLogger<T>(RecordingLogger inner) : ILogger<T>

@@ -58,7 +58,8 @@ internal static class IndexerTrafficClassification
         ("listenarr.infrastructure/Downloads/Status/", "failure records for the user's own download clients"),
         ("listenarr.infrastructure/Images/", "cover image download, caching and validation"),
         ("listenarr.infrastructure/Metadata/", "metadata providers (Audnexus, Open Library), not an indexer"),
-        ("listenarr.infrastructure/Notifications/", "webhook and chat delivery to the user's own endpoints")
+        ("listenarr.infrastructure/Notifications/", "webhook and chat delivery to the user's own endpoints"),
+        ("listenarr.infrastructure/SystemDiagnostics/Diagnostics/CredentialSafeHttpClientLogger.cs", "diagnostic send helpers for the user's own qBittorrent and SABnzbd clients, not an indexer")
     };
 
     /// <summary>
@@ -89,7 +90,7 @@ internal static class IndexerTrafficClassification
             "tests an API source configuration, which is keyed by a GUID rather than an indexer id"),
         (
             "listenarr.infrastructure/Downloads/DirectDownload/DirectDownloadProcessor.cs",
-            "client.GetAsync(",
+            "client.SendAsync(",
             1,
             "content transfer by the DirectDownload client, which has no indexer id"),
         (

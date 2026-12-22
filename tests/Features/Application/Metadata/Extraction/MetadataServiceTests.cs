@@ -147,9 +147,11 @@ namespace Listenarr.Tests.Features.Application.Metadata.Extraction
                 new MetadataFileSource(readPath, publicPath));
 
             Assert.NotNull(metadata);
+            // Upstream describes the failure in the message and attaches no exception object.
             var warning = Assert.Single(logger.Entries, entry =>
                 entry.Level == LogLevel.Warning
-                && entry.Exception is FfmpegException);
+                && entry.Message.StartsWith("Unable to extract metadata using ffprobe", StringComparison.Ordinal)
+                && entry.Exception is null);
             Assert.Contains("Part 01.m4b", warning.Message, StringComparison.Ordinal);
             Assert.All(logger.Entries, entry =>
             {
