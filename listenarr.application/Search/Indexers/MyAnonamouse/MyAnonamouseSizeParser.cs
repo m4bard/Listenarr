@@ -91,7 +91,7 @@ namespace Listenarr.Application.Search.Indexers.MyAnonamouse
                 };
             }
 
-            logger.LogWarning("Unable to parse size string: '{SizeStr}'", sizeStr);
+            logger.LogWarning("Unable to parse MyAnonamouse size string");
             return 0;
         }
 

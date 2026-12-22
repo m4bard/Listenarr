@@ -89,22 +89,13 @@ namespace Listenarr.Api.Middleware
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
                         {
-                            _logger?.LogDebug(ex, "ApiKeyMiddleware: failed reading token from query string");
+                            _logger?.LogDebug("ApiKeyMiddleware: failed reading token from query string ({ExceptionType})", ex.GetType().Name);
                         }
                     }
 
                     if (!string.IsNullOrWhiteSpace(provided))
                     {
-                        // Log a stable non-reversible fingerprint for troubleshooting without exposing key material.
-                        try
-                        {
-                            var keyHash = SecurityRequestUtils.HashSecretForLog(provided);
-                            _logger?.LogDebug("ApiKeyMiddleware: API key provided ({KeyHash})", keyHash);
-                        }
-                        catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
-                        {
-                            // Nothing is logged here: the call that failed is the logging call itself.
-                        }
+                        _logger?.LogDebug("ApiKeyMiddleware: API key provided");
 
                         if (provided == configuredKey)
                         {
@@ -140,7 +131,7 @@ namespace Listenarr.Api.Middleware
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger?.LogWarning(ex, "ApiKeyMiddleware: failed to read startup config for API key authentication");
+                _logger?.LogWarning("ApiKeyMiddleware: failed to read startup config for API key authentication ({ExceptionType})", ex.GetType().Name);
                 // Do not fail the request if config cannot be read - just continue without API key auth
             }
 

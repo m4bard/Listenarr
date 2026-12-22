@@ -11,6 +11,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Listenarr.Infrastructure.Notifications.CustomScript;
 using Listenarr.Infrastructure.Notifications.Email;
+using Microsoft.Extensions.Options;
+using System.Net;
 
 namespace Listenarr.Infrastructure.DependencyInjection.Notifications;
 
@@ -18,9 +20,24 @@ internal static class NotificationRegistrationExtensions
 {
     public static IServiceCollection AddNotificationAndRealtimeServices(this IServiceCollection services)
     {
-        services.AddHttpClient<NotificationService>();
+        // Framework HTTP logs include the path, which is a bearer credential for some providers.
+        services.AddHttpClient(nameof(NotificationService))
+            .ConfigureHttpClient((provider, client) =>
+                client.Timeout = TimeSpan.FromSeconds(
+                    provider.GetRequiredService<IOptions<ExternalRequestOptions>>().Value.TimeoutSeconds))
+            // Notification deployments may require the system/environment HTTP proxy.
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+            {
+                AutomaticDecompression = DecompressionMethods.All,
+                UseProxy = true
+            });
+        // The scope owns this factory-created client. Directly constructed services
+        // continue to borrow their caller's client rather than dispose it.
+        services.AddKeyedScoped<HttpClient>(nameof(NotificationService), (provider, _) =>
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(NotificationService)));
         services.AddScoped<NotificationService>(provider =>
-            ActivatorUtilities.CreateInstance<NotificationService>(provider));
+            ActivatorUtilities.CreateInstance<NotificationService>(provider,
+                provider.GetRequiredKeyedService<HttpClient>(nameof(NotificationService))));
         services.AddScoped<INotificationService>(provider =>
             provider.GetRequiredService<NotificationService>());
         services.AddSingleton<INotificationPayloadBuilder, NotificationPayloadBuilderAdapter>();

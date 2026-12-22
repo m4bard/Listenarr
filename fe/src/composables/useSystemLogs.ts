@@ -55,12 +55,12 @@ export function useSystemLogs(maxLogs = 100, autoConnect = true) {
       connection.value = new signalR.HubConnectionBuilder()
         .withUrl(hubUrl, signalrOptions)
         .withAutomaticReconnect([0, 2000, 5000, 10000, 30000]) // Retry delays in ms
-        .configureLogging(signalR.LogLevel.Information)
+        .configureLogging(signalR.LogLevel.None)
         .build()
 
       // Set up event handlers
       connection.value.on('ReceiveLog', (logEntry: LogEntry) => {
-        logger.debug('[LogHub] Received log:', logEntry)
+        logger.debug('[LogHub] Received log entry')
         // Add new log to the beginning of the array
         logs.value.unshift(logEntry)
 
@@ -92,8 +92,8 @@ export function useSystemLogs(maxLogs = 100, autoConnect = true) {
 
       // Load initial logs from API
       await loadInitialLogs()
-    } catch (error) {
-      logger.error('[LogHub] Connection error:', error)
+    } catch {
+      logger.error('[LogHub] Connection error')
       isConnected.value = false
     } finally {
       isConnecting.value = false
@@ -107,8 +107,8 @@ export function useSystemLogs(maxLogs = 100, autoConnect = true) {
         connection.value = null
         isConnected.value = false
         logger.info('[LogHub] Disconnected')
-      } catch (error) {
-        logger.error('[LogHub] Disconnect error:', error)
+      } catch {
+        logger.error('[LogHub] Disconnect error')
       }
     }
   }
@@ -127,8 +127,8 @@ export function useSystemLogs(maxLogs = 100, autoConnect = true) {
           return dateB - dateA
         })
       }
-    } catch (error) {
-      logger.error('[LogHub] Failed to load initial logs:', error)
+    } catch {
+      logger.error('[LogHub] Failed to load initial logs')
     }
   }
 

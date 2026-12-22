@@ -877,6 +877,72 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
             Assert.StartsWith("NZBGet skipped this grab as a duplicate", message);
         }
 
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public async Task FailedHistoryWarning_OmitsRemoteFields(bool itemsSurface, bool categoryFilter)
+        {
+            const string categorySecret = "synthetic-nzbget-private-category";
+            const string finalSecret = "synthetic-nzbget-private-finaldir";
+            const string destSecret = "synthetic-nzbget-private-destdir";
+            var category = categoryFilter ? "audiobooks" : "https://tracker.example/announce?passkey=" + categorySecret;
+            using var apiMock = new NzbgetApiMock();
+            QueuePollingResponses(apiMock, [], [HistoryEntryValue("601", "Fixture", "FAILURE/UNPACK", category,
+                "https://tracker.example/announce?passkey=" + finalSecret,
+                "https://tracker.example/announce?passkey=" + destSecret)]);
+            using var http = new HttpClient(apiMock);
+            var logger = new CapturingLogger<NzbgetAdapter>();
+            var adapter = CreateAdapter(http, logger);
+            var client = CreateClient();
+            if (categoryFilter) client.Settings = new() { ["category"] = category };
+
+            if (itemsSurface)
+                Assert.Equal("601", Assert.Single(await adapter.GetItemsAsync(client)).DownloadId);
+            else
+                Assert.Equal("601", Assert.Single(await adapter.GetQueueAsync(client)).Id);
+
+            var warning = Assert.Single(FailedHistoryWarnings(logger));
+            Assert.Equal("FAILURE/UNPACK", GetLogValue(warning, "Status"));
+            Assert.Equal(itemsSurface ? "GetItemsAsync" : "GetQueueAsync", GetLogValue(warning, "Surface"));
+            Assert.DoesNotContain("NzbId", warning.State.Keys);
+            foreach (var marker in new[] { categorySecret, finalSecret, destSecret })
+            {
+                Assert.DoesNotContain(logger.Entries, log => log.Message.Contains(marker, StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain(logger.Entries, log => log.State.Values.Any(value => value?.ToString()?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true));
+            }
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public async Task UnmatchedTerminalActiveItem_OmitsExposedIdentifier(bool itemsSurface, bool useLastId)
+        {
+            const string marker = "synthetic-nzbget-exposed-identifier";
+            var externalId = "https://tracker.example/announce?passkey=" + marker;
+            using var apiMock = new NzbgetApiMock();
+            QueuePollingResponses(apiMock, [ActiveGroupValue("706", useLastId ? null : externalId, useLastId ? externalId : null,
+                "Fixture", "FAILURE", "audiobooks", "100", "0", "/active/fixture")], []);
+            using var http = new HttpClient(apiMock);
+            var logger = new CapturingLogger<NzbgetAdapter>();
+            var adapter = CreateAdapter(http, logger);
+            var client = CreateClient();
+
+            if (itemsSurface)
+                Assert.Equal(externalId.ToUpperInvariant(), Assert.Single(await adapter.GetItemsAsync(client)).DownloadId);
+            else
+                Assert.Equal(externalId, Assert.Single(await adapter.GetQueueAsync(client)).Id);
+
+            var debug = Assert.Single(logger.Entries, log => log.Level == LogLevel.Debug &&
+                log.Message.Contains("no matching history entry was available", StringComparison.Ordinal));
+            Assert.DoesNotContain("DownloadId", debug.State.Keys);
+            Assert.DoesNotContain(logger.Entries, log => log.Message.Contains(marker, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(logger.Entries, log => log.State.Values.Any(value => value?.ToString()?.Contains(marker, StringComparison.OrdinalIgnoreCase) == true));
+        }
+
         [Fact]
         public async Task GetQueueAsync_RepeatedFailedHistoryEntry_WarnsOnceAndStillReturnsTheItem()
         {
@@ -908,7 +974,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
             Assert.Equal("601", Assert.Single(secondPoll).Id);
             Assert.Equal("failed", secondPoll[0].Status);
             var warning = Assert.Single(FailedHistoryWarnings(logger));
-            Assert.Equal("601", GetLogValue(warning, "NzbId"));
+            Assert.Equal("FAILURE/UNPACK", GetLogValue(warning, "Status"));
             Assert.Equal("GetQueueAsync", GetLogValue(warning, "Surface"));
         }
 
@@ -942,8 +1008,8 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
 
             Assert.Empty(withoutEntry);
             Assert.Equal(
-                ["602", "602"],
-                FailedHistoryWarnings(logger).Select(warning => GetLogValue(warning, "NzbId")));
+                ["FAILURE/HEALTH", "FAILURE/HEALTH"],
+                FailedHistoryWarnings(logger).Select(warning => GetLogValue(warning, "Status")));
         }
 
         [Fact]
@@ -1041,7 +1107,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
                 [],
                 [
                     HistoryEntryValue(nzbId: "123", title: "Monitored Failure Book", status: "FAILURE/UNPACK"),
-                    HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/UNPACK")
+                    HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/HEALTH")
                 ]);
             using var http = new HttpClient(apiMock);
             var logger = new CapturingLogger<NzbgetAdapter>();
@@ -1051,7 +1117,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
 
             Assert.Equal("123", Assert.Single(queue).Id);
             var warning = Assert.Single(FailedHistoryWarnings(logger));
-            Assert.Equal("123", GetLogValue(warning, "NzbId"));
+            Assert.Equal("FAILURE/UNPACK", GetLogValue(warning, "Status"));
         }
 
         [Fact]
@@ -1096,7 +1162,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
                 [],
                 [
                     HistoryEntryValue(nzbId: "123", title: "Monitored Failure Book", status: "FAILURE/UNPACK"),
-                    HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/UNPACK")
+                    HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/HEALTH")
                 ]);
             using var http = new HttpClient(apiMock);
             var logger = new CapturingLogger<NzbgetAdapter>();
@@ -1106,8 +1172,8 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
 
             Assert.Equal(["123", "456"], queue.Select(item => item.Id));
             Assert.Equal(
-                ["123", "456"],
-                FailedHistoryWarnings(logger).Select(warning => GetLogValue(warning, "NzbId")));
+                ["FAILURE/UNPACK", "FAILURE/HEALTH"],
+                FailedHistoryWarnings(logger).Select(warning => GetLogValue(warning, "Status")));
         }
 
         [Fact]
@@ -1123,7 +1189,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
             var failedEntries = new[]
             {
                 HistoryEntryValue(nzbId: "123", title: "Monitored Failure Book", status: "FAILURE/UNPACK"),
-                HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/UNPACK")
+                HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/HEALTH")
             };
             for (var read = 0; read < 3; read++)
             {
@@ -1140,8 +1206,8 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
             await adapter.GetQueueAsync(client, CancellationToken.None);
 
             Assert.Equal(
-                ["123", "456"],
-                FailedHistoryWarnings(logger).Select(warning => GetLogValue(warning, "NzbId")));
+                ["FAILURE/UNPACK", "FAILURE/HEALTH"],
+                FailedHistoryWarnings(logger).Select(warning => GetLogValue(warning, "Status")));
         }
 
         [Fact]
@@ -1157,7 +1223,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
             var failedEntries = new[]
             {
                 HistoryEntryValue(nzbId: "123", title: "Monitored Failure Book", status: "FAILURE/UNPACK"),
-                HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/UNPACK")
+                HistoryEntryValue(nzbId: "456", title: "Unmonitored Failure Book", status: "FAILURE/HEALTH")
             };
             for (var read = 0; read < 4; read++)
             {
@@ -1176,12 +1242,12 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
 
             Assert.Equal(
                 [
-                    "GetQueueAsync/123",
-                    "GetItemsAsync/123",
-                    "GetItemsAsync/456"
+                    "GetQueueAsync/FAILURE/UNPACK",
+                    "GetItemsAsync/FAILURE/UNPACK",
+                    "GetItemsAsync/FAILURE/HEALTH"
                 ],
                 FailedHistoryWarnings(logger).Select(warning =>
-                    $"{GetLogValue(warning, "Surface")}/{GetLogValue(warning, "NzbId")}"));
+                    $"{GetLogValue(warning, "Surface")}/{GetLogValue(warning, "Status")}"));
         }
 
         [Fact]
@@ -3779,6 +3845,42 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Nzbget
             };
 
             Assert.Equal(expectedMessage, NzbgetFailureMessageMapper.Map(entry));
+        }
+
+
+        [Theory]
+        [InlineData("FAILURE/OTHER/synthetic-nzb-status-capability", "FAILURE/OTHER", false)]
+        [InlineData("FAILURE/MOVE/synthetic-nzb-status-capability", "FAILURE/MOVE", true)]
+        [InlineData("FAILURE/UNPACK/synthetic-nzb-status-capability", "FAILURE/UNPACK", false)]
+        public void HistoryDiagnosticStatus_DoesNotExposeUntrustedSuffix(string status, string expectedCode, bool suppressSearch)
+        {
+            const string marker = "synthetic-nzb-status-capability";
+            var entry = new NzbgetHistoryEntry
+            {
+                CanonicalNzbId = "503",
+                Title = "Failed Book",
+                RawStatus = status,
+                Outcome = NzbgetHistoryOutcome.Failed,
+                Category = "audiobooks",
+                FinalDir = string.Empty,
+                DestDir = string.Empty,
+                TotalSizeBytes = 100,
+                DownloadedSizeBytes = 10,
+                HistoryTimeUtc = DateTime.UtcNow
+            };
+            var client = new DownloadClientConfiguration { Id = "nzbget-1", Type = "nzbget" };
+            var queue = NzbgetResponseMapper.MapHistoryToQueueItem(client, entry);
+            var item = NzbgetResponseMapper.MapHistoryToDownloadClientItem(client, entry);
+            Assert.Equal("failed", queue.Status);
+            Assert.Equal(DownloadItemStatus.Failed, item.Status);
+            Assert.Equal(expectedCode, queue.ClientFailureReason);
+            Assert.Equal(expectedCode, item.Message);
+            Assert.DoesNotContain(marker, queue.ErrorMessage!, StringComparison.Ordinal);
+            var download = QueueItemConverter.UpdateFromQueueItem(new Download { Status = DownloadStatus.Downloading }, queue);
+            Assert.Equal(DownloadStatus.Failed, download.Status);
+            Assert.DoesNotContain(marker, download.ErrorMessage!, StringComparison.Ordinal);
+            Assert.Equal(expectedCode, download.GetMetadataString("ClientFailureReason"));
+            Assert.Equal(suppressSearch, DownloadMonitorProcessor.ShouldSuppressFailedDownloadAutoSearch(client, download, queue.ErrorMessage!));
         }
 
         [Theory]

@@ -226,16 +226,13 @@ namespace Listenarr.Domain.Common
                 return false;
             }
 
-            // NormalizeExtensions builds an OrdinalIgnoreCase set. That matters here: the
-            // extension comes off disk with whatever casing the filesystem holds, while the
-            // blacklist values are user-typed, and callers hand this method a plain
-            // List<string> (ApplicationSettings spreads the normalized set into one, which
-            // drops the comparer). Comparing through a bare ToHashSet() was ordinal, so a
-            // blacklisted ".TXT" let "notes.txt" through.
-            var blacklist = NormalizeExtensions(blacklistExtensions);
-            blacklist.Add(".tmp");
+            blacklistExtensions ??= [];
+            blacklistExtensions = blacklistExtensions.Append(".tmp");
 
-            return blacklist.Contains(extension);
+            // Extensions are compared the way the settings list already normalizes them:
+            // case-insensitively. Releases ship `Visit Site.URL` next to `Something.Url`, and a
+            // case-sensitive set let every one of those through.
+            return blacklistExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase).Contains(extension);
         }
 
         /// <summary>

@@ -26,6 +26,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Qbittorrent
         public static async Task<(bool Known, bool GlobalMaxRatioEnabled, float GlobalMaxRatio, bool GlobalMaxSeedingTimeEnabled, long GlobalMaxSeedingTime)> FetchAsync(
             HttpClient httpClient,
             string baseUrl,
+            DownloadClientConfiguration client,
             ILogger logger,
             CancellationToken ct)
         {
@@ -37,7 +38,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Qbittorrent
 
             try
             {
-                using var prefsResp = await httpClient.GetAsync($"{baseUrl}/api/v2/app/preferences", ct);
+                using var prefsResp = await HttpDiagnosticContext.SendQbittorrentAsync(httpClient, HttpMethod.Get, $"{baseUrl}/api/v2/app/preferences", DiagnosticHttpRoute.QbittorrentPreferences, client, ct);
                 if (prefsResp.IsSuccessStatusCode)
                 {
                     var prefsJson = await prefsResp.Content.ReadAsStringAsync(ct);
@@ -61,7 +62,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Qbittorrent
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                logger.LogDebug(ex, "Failed to fetch qBittorrent preferences for seed limit evaluation, will use conservative defaults");
+                logger.LogDebug("Failed to fetch qBittorrent preferences for seed limit evaluation, will use conservative defaults Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
             }
 
             return (known, globalMaxRatioEnabled, globalMaxRatio, globalMaxSeedingTimeEnabled, globalMaxSeedingTime);

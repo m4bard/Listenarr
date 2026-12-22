@@ -140,8 +140,8 @@ namespace Listenarr.Infrastructure.HostedServices.Search
             foreach (var scoredResult in ranked)
             {
                 var status = scoredResult.IsRejected ? "REJECTED" : (scoredResult.TotalScore > 0 ? "ACCEPTABLE" : "LOW SCORE");
-                _logger.LogInformation("  [{Status}] Score: {Score} | Title: {Title} | Source: {Source} | Size: {Size}MB | Seeders: {Seeders} | Quality: {Quality}",
-                    status, scoredResult.TotalScore, scoredResult.SearchResult.Title, scoredResult.SearchResult.Source,
+                _logger.LogInformation("  [{Status}] Score: {Score} | Source: {Source} | Size: {Size}MB | Seeders: {Seeders} | Quality: {Quality}",
+                    status, scoredResult.TotalScore, scoredResult.SearchResult.Source,
                     scoredResult.SearchResult.Size / 1024 / 1024, scoredResult.SearchResult.Seeders, scoredResult.SearchResult.Quality);
 
                 if (scoredResult.IsRejected && scoredResult.RejectionReasons.Any())
@@ -189,8 +189,8 @@ namespace Listenarr.Infrastructure.HostedServices.Search
                 _logger.LogInformation("No existing files for audiobook '{Title}', proceeding with download", audiobook.Title);
             }
 
-            _logger.LogInformation("Chose result for audiobook '{Title}': {ResultTitle} (Score: {Score}, Quality: {Quality})",
-                audiobook.Title, topResult.SearchResult.Title, topResult.TotalScore, topResult.SearchResult.Quality);
+            _logger.LogInformation("Chose result for audiobook '{Title}' (Score: {Score}, Quality: {Quality})",
+                audiobook.Title, topResult.TotalScore, topResult.SearchResult.Quality);
 
             return (assessment, topResult);
         }
@@ -229,8 +229,8 @@ namespace Listenarr.Infrastructure.HostedServices.Search
 
                 await _downloadService.StartDownloadAsync(topResult.SearchResult, downloadClientId, audiobook.Id, ct);
 
-                _logger.LogInformation("Queued download for audiobook '{Title}': {ResultTitle} (Score: {Score})",
-                    audiobook.Title, topResult.SearchResult.Title, topResult.TotalScore);
+                _logger.LogInformation("Queued download for audiobook '{Title}' (Score: {Score})",
+                    audiobook.Title, topResult.TotalScore);
                 return new AcquisitionResult(BookSearchOutcome.Satisfied, 1);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -242,14 +242,14 @@ namespace Listenarr.Infrastructure.HostedServices.Search
                 // The gate held back the .torrent or NZB fetch, which says nothing about the book:
                 // retry once the deferral ends, without counting a failure.
                 _logger.LogInformation(
-                    "Download of '{ResultTitle}' for audiobook '{Title}' deferred until {Until:O} ({Reason})",
-                    topResult.SearchResult.Title, audiobook.Title, ex.Deferral.UntilUtc, ex.Deferral.Reason);
+                    "Download for audiobook '{Title}' deferred until {Until:O} ({Reason})",
+                    audiobook.Title, ex.Deferral.UntilUtc, ex.Deferral.Reason);
                 return new AcquisitionResult(BookSearchOutcome.GrabNotCompleted, 0, ex.Deferral);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Failed to queue download for audiobook '{Title}': {ResultTitle}",
-                    audiobook.Title, topResult.SearchResult.Title);
+                _logger.LogError("Failed to queue download for audiobook {AudiobookId}. Failure={Failure}",
+                    audiobook.Id, ExceptionLogDiagnostics.Describe(ex));
                 return new AcquisitionResult(BookSearchOutcome.GrabNotCompleted, 0);
             }
         }

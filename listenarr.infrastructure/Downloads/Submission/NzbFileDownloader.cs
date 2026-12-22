@@ -58,6 +58,7 @@ public sealed class NzbFileDownloader(
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, uri);
                 request.Headers.UserAgent.ParseAdd("Listenarr/1.0");
+                HttpDiagnosticContext.Create(HttpDiagnosticOperation.NzbDownload, null).Apply(request);
                 return request;
             },
             new Uri(resolvedUrl),

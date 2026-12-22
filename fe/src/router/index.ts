@@ -125,16 +125,6 @@ const routes = [
   },
 ]
 
-const redactStartupConfigForLog = (
-  config: StartupConfig | null,
-): StartupConfig | Record<string, unknown> | null => {
-  if (!config || typeof config !== 'object') return config
-  const cloned = { ...(config as Record<string, unknown>) }
-  if (typeof cloned.apiKey === 'string' && cloned.apiKey.length > 0) cloned.apiKey = 'redacted'
-  if (typeof cloned.ApiKey === 'string' && cloned.ApiKey.length > 0) cloned.ApiKey = 'redacted'
-  return cloned
-}
-
 // Preload helper: given a route name or path, trigger the route's lazy component import
 // without navigating. Returns the import promise or a resolved promise when not found.
 // Warming a route up is best effort: a chunk that cannot be fetched (offline, server restarting,
@@ -181,8 +171,8 @@ export function createAppRouter() {
         (to.query.force as string | undefined) === 'true')
 
     logger.log('router', 'Navigation:', {
-      from: from.fullPath,
-      to: to.fullPath,
+      from: routes.find((route) => route.name === from.name)?.name ?? 'unknown',
+      to: routes.find((route) => route.name === to.name)?.name ?? 'unknown',
       authenticated: auth.user.authenticated,
       loaded: auth.loaded,
     })
@@ -200,7 +190,6 @@ export function createAppRouter() {
     const startupConfig = await getStartupConfigCached(30_000)
     const startupConfigMissing = !startupConfig
     logger.debug('[router] startupConfigMissing', startupConfigMissing)
-    logger.debug('[router] startupConfig', redactStartupConfigForLog(startupConfig))
     const authRequiredConfig = (() => {
       if (startupConfigMissing) {
         logger.debug('[router] startupConfig missing, defaulting authRequiredConfig to false')
@@ -213,7 +202,7 @@ export function createAppRouter() {
         startupConfig?.authenticationRequired ??
         (startupConfig as StartupConfig & { AuthenticationRequired?: string | boolean })
           ?.AuthenticationRequired
-      logger.debug('[router] startupConfig raw authRequired:', raw)
+      logger.debug('[router] startupConfig auth field present:', raw != null)
       const v = raw
       if (v === undefined || v === null) {
         logger.debug('[router] authRequiredConfig: value undefined/null, returning false')
@@ -225,7 +214,7 @@ export function createAppRouter() {
       }
       if (typeof v === 'string') {
         const parsed = v.toLowerCase() === 'enabled' || v.toLowerCase() === 'true'
-        logger.debug('[router] authRequiredConfig: string value', v, 'parsed as', parsed)
+        logger.debug('[router] authRequiredConfig: parsed string value', parsed)
         return parsed
       }
       logger.debug('[router] authRequiredConfig: unknown type, returning false')
@@ -259,18 +248,12 @@ export function createAppRouter() {
               hash: url.hash, // Preserve the hash/anchor (e.g., #indexers)
             }
             auth.redirectTo = null
-            logger.debug(
-              '[router] auth disabled, but redirect found in store/query, going to:',
-              dest,
-            )
+            logger.debug('[router] auth disabled, redirecting to stored destination')
             return dest
           } catch {
             // Fallback to string path
             auth.redirectTo = null
-            logger.debug(
-              '[router] auth disabled, but redirect found in store/query (fallback), going to:',
-              redirectPath,
-            )
+            logger.debug('[router] auth disabled, redirecting to stored destination (fallback)')
             return redirectPath
           }
         }
@@ -285,7 +268,7 @@ export function createAppRouter() {
       if (!auth.loaded && to.meta.requiresAuth) {
         // First time loading a protected route - save it before auth finishes loading
         auth.redirectTo = to.fullPath
-        logger.debug('[router] auth disabled, saving redirect for initial load:', to.fullPath)
+        logger.debug('[router] auth disabled, saving redirect for initial load')
       }
     } else {
       // Authentication enabled: enforce protection on routes marked as requiresAuth
@@ -293,9 +276,7 @@ export function createAppRouter() {
         // Preserve the intended route and redirect to login
         // Use a query param so the redirect survives page reloads; also keep store as fallback
         auth.redirectTo = to.fullPath
-        logger.debug('[router] requiresAuth and not authenticated, redirecting to login', {
-          redirect: to.fullPath,
-        })
+        logger.debug('[router] requiresAuth and not authenticated, redirecting to login')
         return { name: 'login', query: { redirect: to.fullPath } }
       }
     }
@@ -316,15 +297,16 @@ export function createAppRouter() {
             hash: url.hash, // Preserve the hash/anchor (e.g., #indexers)
           }
           auth.redirectTo = null
-          logger.debug('[router] authenticated user on login page, redirecting to:', dest)
+          logger.debug(
+            '[router] authenticated user on login page, redirecting to stored destination',
+          )
           return dest
         } catch {
           // Fallback: if URL parsing fails, use the path string directly
           // Vue Router should still handle it correctly
           auth.redirectTo = null
           logger.debug(
-            '[router] authenticated user on login page, redirecting to (fallback):',
-            redirectPath,
+            '[router] authenticated user on login page, redirecting to stored destination (fallback)',
           )
           return redirectPath
         }

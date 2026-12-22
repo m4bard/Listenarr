@@ -48,7 +48,7 @@ namespace Listenarr.Api.Features.Metadata
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                return BadRequest(new { message = "Invalid or missing CSRF token", detail = ex.Message });
+                return BadRequest(new { message = "Invalid or missing CSRF token", detail = "Invalid or missing CSRF token" });
             }
 
             var file = await audioFiles.GetByIdAsync(audiobookFileId);
@@ -72,7 +72,7 @@ namespace Listenarr.Api.Features.Metadata
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
                 await RecordOutcomeAsync(file.Id, counts, MetadataRescanOutcome.ExtractionFailed);
-                return StatusCode(500, new { message = "Metadata extraction failed", detail = ex.Message });
+                return StatusCode(500, new { message = "Metadata extraction failed", detail = "Metadata extraction failed" });
             }
 
             file.Size = fileSystem.GetFileLength(path);
@@ -105,7 +105,7 @@ namespace Listenarr.Api.Features.Metadata
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                return BadRequest(new { message = "Invalid or missing CSRF token", detail = ex.Message });
+                return BadRequest(new { message = "Invalid or missing CSRF token", detail = "Invalid or missing CSRF token" });
             }
 
             var candidates = await audioFiles.GetMissingMetadataAsync(max);
@@ -153,7 +153,7 @@ namespace Listenarr.Api.Features.Metadata
                 catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
                 {
                     // log and continue
-                    logger.LogWarning(ex, "Failed to re-extract for file id={Id} path={Path}", f.Id, f.Path);
+                    logger.LogWarning("Failed to re-extract for file id={Id} path={Path}. Failure={Failure}", f.Id, f.Path, ExceptionLogDiagnostics.Describe(ex));
                 }
             }
 

@@ -44,11 +44,18 @@ namespace Listenarr.Infrastructure.Downloads.Monitoring
             var settings = await configurationService.GetApplicationSettingsAsync();
             var downloadService = scope.ServiceProvider.GetRequiredService<IDownloadService>();
 
+            // The client may echo a private tracker URL or another credential in its
+            // error text. Persist a code-owned reason; keep the raw status only for the
+            // existing retry classification below.
+            var historyReason = string.Equals(client.Type, "nzbget", StringComparison.OrdinalIgnoreCase)
+                ? NzbgetFailureMessageMapper.MapStatus(download.GetMetadataString("ClientFailureReason") ?? errorMessage)
+                : "Download failed in client. Check the download client for details.";
+
             await downloadHistoryService.RecordDownloadFailedAsync(
                 download.Id,
                 download.DownloadClientId,
                 download.Title ?? "Unknown",
-                errorMessage);
+                historyReason);
 
             if (!settings.FailedDownloadHandlingEnabled)
             {
@@ -76,11 +83,11 @@ namespace Listenarr.Infrastructure.Downloads.Monitoring
                 await FailedDownloadBlocker.BlockAsync(
                     scope.ServiceProvider.GetRequiredService<IBlocklistService>(),
                     download,
-                    errorMessage);
+                    historyReason);
             }
             catch (Exception exception) when (exception is not OperationCanceledException && exception is not OutOfMemoryException && exception is not StackOverflowException)
             {
-                logger.LogError(exception, "Failed to blocklist release for failed download {DownloadId}; continuing with removal and auto-search", download.Id);
+                logger.LogError("Failed to blocklist release for failed download {DownloadId}; continuing with removal and auto-search. Failure={Failure}", download.Id, ExceptionLogDiagnostics.Describe(exception));
             }
 
             var clientItemId = download.GetExternalId();
@@ -97,7 +104,7 @@ namespace Listenarr.Infrastructure.Downloads.Monitoring
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException && exception is not OutOfMemoryException && exception is not StackOverflowException)
                 {
-                    logger.LogError(exception, "Failed to remove failed download {DownloadId} from the download client; continuing with auto-search", download.Id);
+                    logger.LogError("Failed to remove failed download {DownloadId} from the download client; continuing with auto-search. Failure={Failure}", download.Id, ExceptionLogDiagnostics.Describe(exception));
                 }
             }
 
@@ -121,7 +128,7 @@ namespace Listenarr.Infrastructure.Downloads.Monitoring
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
                 {
-                    logger.LogWarning(ex, "Failed to auto-search after failed download {DownloadId}", download.Id);
+                    logger.LogWarning("Failed to auto-search after failed download {DownloadId}. Failure={Failure}", download.Id, ExceptionLogDiagnostics.Describe(ex));
                 }
             }
         }

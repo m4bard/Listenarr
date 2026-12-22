@@ -16,7 +16,12 @@ internal static class NzbgetFailureMessageMapper
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        var status = entry.RawStatus.Trim();
+        return MapStatus(entry.RawStatus);
+    }
+
+    internal static string MapStatus(string? rawStatus)
+    {
+        var status = (rawStatus ?? string.Empty).Trim();
 
         if (status.StartsWith("FAILURE/MOVE", StringComparison.OrdinalIgnoreCase) ||
             status.StartsWith("FAILURE/POSTPROCESS", StringComparison.OrdinalIgnoreCase))
@@ -40,23 +45,53 @@ internal static class NzbgetFailureMessageMapper
             return "NZBGet marked the download failed because its health dropped below the required threshold.";
         }
 
-        return string.IsNullOrWhiteSpace(status)
-            ? "NZBGet reported a failed download."
-            : $"NZBGet reported a failed download: {status}";
+        return string.Equals(status, "FAILURE/OTHER", StringComparison.OrdinalIgnoreCase)
+            ? "NZBGet reported a failed download: FAILURE/OTHER"
+            : "NZBGet reported a failed download. Check NZBGet for details.";
     }
 
     public static string MapDuplicate(NzbgetHistoryEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        var status = entry.RawStatus.Trim();
-        var detail = string.IsNullOrWhiteSpace(status) ? string.Empty : $" ({status})";
+        var status = DiagnosticStatus(entry.RawStatus);
+        var detail = string.IsNullOrWhiteSpace(entry.RawStatus) ? string.Empty : $" ({status})";
         // COPY does not mean the earlier entry ever downloaded anything: NZBGet also answers COPY
         // for an identical entry that is still queued, or that was deleted from the queue.
         return string.Equals(entry.DeleteStatus, "COPY", StringComparison.OrdinalIgnoreCase)
             ? $"NZBGet skipped this grab as a duplicate: its queue or history already holds an entry with exactly the same content{detail}, so nothing was downloaded. That entry may still be downloading, or may have finished, failed or been deleted. NZBGet keeps answering this way while that entry exists, so delete it from NZBGet's queue or history first, then remove this download to allow the same release again."
             : $"NZBGet skipped this grab as a duplicate of an earlier download with the same name or duplicate key that already succeeded{detail}, so nothing was downloaded. Check the library first. NZBGet keeps answering this way while that successful entry is in its history, so delete it there before removing this download if the same release should be grabbed again.";
     }
+
+    // Persist/display only code-owned categories, never the arbitrary suffix of
+    // a server status. Prefix classification matches existing failure policy.
+    internal static string DiagnosticStatus(string? rawStatus)
+    {
+        var status = (rawStatus ?? string.Empty).Trim();
+        foreach (var known in FailureStatuses)
+        {
+            if (status.StartsWith(known, StringComparison.OrdinalIgnoreCase)) return known;
+        }
+
+        return status.ToUpperInvariant() switch
+        {
+            "QUEUED" or "PAUSED" or "DOWNLOADING" or "FETCHING" or "SCANNING" or "PP_QUEUED" or "PP_PROCESSING" or
+            "SUCCESS" or "SUCCESS/ALL" or "SUCCESS/UNPACK" or "SUCCESS/VERIFY" or "WARNING/REPAIRABLE" or "DELETED/MANUAL" => status.ToUpperInvariant(),
+            // NZBGet's own delete kinds: fixed literals, so they are safe to keep. The stack's duplicate hold reads COPY and DUPE.
+            "DELETED/COPY" or "DELETED/DUPE" or "DELETED/HEALTH" or "DELETED/SCAN" or "DELETED/BAD" or "DELETED/GOOD" => status.ToUpperInvariant(),
+            _ when status.StartsWith("FAILURE", StringComparison.OrdinalIgnoreCase) => "FAILURE/OTHER",
+            _ when status.StartsWith("SUCCESS/", StringComparison.OrdinalIgnoreCase) => "SUCCESS/OTHER",
+            _ when status.StartsWith("WARNING/", StringComparison.OrdinalIgnoreCase) => "WARNING/OTHER",
+            _ when status.StartsWith("DELETED/", StringComparison.OrdinalIgnoreCase) => "DELETED/OTHER",
+            _ => "UNKNOWN"
+        };
+    }
+
+    private static readonly string[] FailureStatuses =
+    [
+        "FAILURE/MOVE", "FAILURE/POSTPROCESS", "FAILURE/UNPACK",
+        "FAILURE/PAR", "FAILURE/REPAIR", "FAILURE/HEALTH"
+    ];
 
     public static bool IsMoveOrPostProcessingFailure(string? rawStatus)
     {

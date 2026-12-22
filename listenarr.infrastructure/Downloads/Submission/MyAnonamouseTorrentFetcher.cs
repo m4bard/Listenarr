@@ -64,22 +64,24 @@ namespace Listenarr.Infrastructure.Downloads.Submission
             {
                 using var req = BuildTorrentRequest(currentUri, indexerUri, mamId);
 
-                _logger.LogDebug("Downloading MyAnonamouse torrent for '{Title}' from {Url} (attempt {Attempt})", searchResult.Title, LogRedaction.SanitizeUrl(currentUri.ToString()), redirectAttempt + 1);
+                HttpDiagnosticContext.Create(HttpDiagnosticOperation.MamTorrentDownload, null).Apply(req);
+                _logger.LogDebug("Downloading MyAnonamouse torrent: Attempt={Attempt}", redirectAttempt + 1);
 
                 response = await SendThroughGateAsync(indexer, client, req, cancellationToken);
+                _logger.LogDebug("MyAnonamouse torrent response: Status={StatusCode} Attempt={Attempt}", (int)response.StatusCode, redirectAttempt + 1);
                 mamId = await PersistUpdatedMamIdAsync(response, indexer, mamId);
 
                 if (IsRedirect(response))
                 {
                     if (response.Headers.Location == null)
                     {
-                        _logger.LogWarning("MyAnonamouse torrent download redirect without Location header for '{Title}'", searchResult.Title);
+                        _logger.LogWarning("MyAnonamouse torrent download redirect without Location header");
                         response.Dispose();
                         return new MyAnonamouseTorrentFetch(null, mamId, true);
                     }
 
                     var next = response.Headers.Location.IsAbsoluteUri ? response.Headers.Location : new Uri(currentUri, response.Headers.Location);
-                    _logger.LogDebug("Following MyAnonamouse redirect to {Next}", LogRedaction.SanitizeUrl(next.ToString()));
+                    _logger.LogDebug("Following MyAnonamouse redirect: Attempt={Attempt}", redirectAttempt + 1);
                     response.Dispose();
                     currentUri = next;
                     continue;
@@ -104,7 +106,10 @@ namespace Listenarr.Infrastructure.Downloads.Submission
             for (int retryHop = 0; retryHop < MaxHops; retryHop++)
             {
                 using var retryReq = BuildTorrentRequest(retryUri, indexerUri, mamId);
+                HttpDiagnosticContext.Create(HttpDiagnosticOperation.MamTorrentDownload, null).Apply(retryReq);
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
                 response = await SendThroughGateAsync(indexer, client, retryReq, cancellationToken);
+                _logger.LogDebug("MyAnonamouse authenticated retry: Status={StatusCode} Attempt={Attempt} DurationMs={DurationMs}", (int)response.StatusCode, retryHop + 1, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
                 if (IsRedirect(response) && response.Headers.Location != null)
                 {
@@ -175,7 +180,7 @@ namespace Listenarr.Infrastructure.Downloads.Submission
             }
             catch (Exception exMam) when (exMam is not OperationCanceledException && exMam is not OutOfMemoryException && exMam is not StackOverflowException)
             {
-                _logger.LogDebug(exMam, "Failed to persist updated mam_id from MyAnonamouse redirect response");
+                _logger.LogDebug("Failed to persist updated mam_id from MyAnonamouse redirect response ({ExceptionType})", exMam.GetType().Name);
             }
 
             return mamId;

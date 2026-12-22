@@ -607,8 +607,8 @@ watch(
             mamEnrichResults.value = settings.enrichResults ?? mamEnrichResults.value
             mamEnrichTopResults.value = settings.enrichTopResults ?? mamEnrichTopResults.value
           }
-        } catch (e) {
-          console.error('Failed to parse MyAnonamouse settings:', e)
+        } catch {
+          console.error('Failed to parse MyAnonamouse settings')
           mamId.value = ''
         }
       }
@@ -618,8 +618,8 @@ watch(
         try {
           const settings = JSON.parse(newIndexer.additionalSettings)
           iaCollection.value = settings.collection || 'librivoxaudio'
-        } catch (e) {
-          console.error('Failed to parse Internet Archive settings:', e)
+        } catch {
+          console.error('Failed to parse Internet Archive settings')
           iaCollection.value = 'librivoxaudio'
         }
       }
@@ -782,7 +782,7 @@ const testConnection = async () => {
       toast.error('Test failed', result.error || result.message || '')
     }
   } catch (error: unknown) {
-    console.error('Failed to test indexer:', error)
+    console.error('Failed to test indexer')
 
     // The draft test posts the indexer itself, so the same field validation that refuses a save
     // refuses it. That arrives as a ValidationProblemDetails, which carries neither `message` nor
@@ -816,7 +816,7 @@ const handleSubmit = async () => {
     emit('saved')
     closeModal()
   } catch (error) {
-    console.error('Failed to save indexer:', error)
+    console.error('Failed to save indexer')
     const { message, fieldErrors } = describeSaveFailure(error, 'Failed to save indexer')
     categoriesError.value = fieldErrors.categories || ''
     toast.error('Save failed', message)

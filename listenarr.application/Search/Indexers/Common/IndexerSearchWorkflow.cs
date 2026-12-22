@@ -150,12 +150,12 @@ public class IndexerSearchWorkflow
             // The caller's token is not cancelled, so this is an HttpClient per-request timeout
             // (TaskCanceledException derives from OperationCanceledException). It is a failure of
             // this indexer, contained so a single slow indexer can't abort every other one's results.
-            _logger.LogWarning(ex, "Timed out searching indexer {Name} for query: {Query}", indexer.Name, query);
+            _logger.LogWarning("Timed out searching indexer {IndexerId}. Failure={Failure}", indexer.Id, ExceptionLogDiagnostics.Describe(ex));
             return Failed(indexer, "timeout");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
-            _logger.LogError(ex, "Error searching indexer {Name} for query: {Query}", indexer.Name, query);
+            _logger.LogError("Error searching indexer {IndexerId}. Failure={Failure}", indexer.Id, ExceptionLogDiagnostics.Describe(ex));
             return Failed(indexer, "error");
         }
     }
@@ -187,7 +187,7 @@ public class IndexerSearchWorkflow
         }
         catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
-            _logger.LogError(ex, "Error searching indexer {ApiId} for query: {Query}", apiId, query);
+            _logger.LogError("Error searching indexer. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
             return new List<SearchResult>();
         }
     }
@@ -223,7 +223,7 @@ public class IndexerSearchWorkflow
         }
         catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
-            _logger.LogError(ex, "Error searching indexer {ApiId} for query: {Query}", apiId, query);
+            _logger.LogError("Error searching indexer. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
             return new IndexerSearchOutcome(0, IndexerSearchStatus.Failed, Array.Empty<IndexerSearchResult>(), RequestsSent: 0, FailureReason: "error");
         }
     }
@@ -240,7 +240,7 @@ public class IndexerSearchWorkflow
         }
         catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
-            _logger.LogError(ex, "Error testing API connection for {ApiId}", apiId);
+            _logger.LogError("Error testing API connection. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
             return false;
         }
     }
@@ -316,7 +316,7 @@ public class IndexerSearchWorkflow
         }
         catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
-            _logger.LogError(ex, "Error searching indexer {Name}", indexer.Name);
+            _logger.LogError("Error searching indexer {IndexerId}. Failure={Failure}", indexer.Id, ExceptionLogDiagnostics.Describe(ex));
             return Failed(indexer, "error");
         }
     }

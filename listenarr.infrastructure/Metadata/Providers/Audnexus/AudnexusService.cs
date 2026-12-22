@@ -59,7 +59,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
                 var updateParam = update ? "1" : "0";
                 var url = $"{BASE_URL}/books/{asin}?region={region}&seedAuthors={seedAuthorsParam}&update={updateParam}";
 
-                _logger.LogInformation("Fetching audiobook metadata from Audnexus: {Url}", url);
+                _logger.LogInformation("Fetching audiobook metadata from Audnexus: SeedAuthors={SeedAuthors} Update={Update}", seedAuthors, update);
 
                 var response = await _httpClient.GetAsync(url);
 
@@ -99,7 +99,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
 
                 var json = await response.Content.ReadAsStringAsync();
 
-                _logger.LogDebug("Audnexus raw JSON response for ASIN {Asin}: {Json}", LogRedaction.SanitizeText(asin), json.Length > 500 ? json.Substring(0, 500) + "..." : json);
+                _logger.LogDebug("Audnexus book response: Status={StatusCode} Length={Length}", (int)response.StatusCode, json.Length);
 
                 var options = new JsonSerializerOptions
                 {
@@ -114,15 +114,14 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
                 }
                 catch (JsonException jsonEx)
                 {
-                    _logger.LogError(jsonEx, "JSON deserialization failed for Audnexus ASIN {Asin}. JSON: {Json}",
-                        LogRedaction.SanitizeText(asin), LogRedaction.SanitizeText(json, 200));
+                    _logger.LogError("JSON deserialization failed for Audnexus book: Line={Line} Position={Position}", jsonEx.LineNumber, jsonEx.BytePositionInLine);
                     return null;
                 }
 
                 if (result != null)
                 {
-                    _logger.LogInformation("Successfully fetched metadata for ASIN {Asin} from Audnexus. Title: {Title}",
-                        LogRedaction.SanitizeText(asin), LogRedaction.SanitizeText(result.Title ?? "null"));
+                    _logger.LogInformation("Successfully fetched metadata for ASIN {Asin} from Audnexus",
+                        LogRedaction.SanitizeText(asin));
                 }
                 else
                 {
@@ -157,7 +156,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
                 // Still null, deliberately. What is left here is a payload this service could
                 // not make sense of, which is a property of the record rather than of the
                 // provider, and it will be the same on the next attempt.
-                _logger.LogError(ex, "Error fetching metadata from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("Error fetching metadata from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
         }
@@ -225,7 +224,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error searching Audnexus for author {Name}", LogRedaction.SanitizeText(name));
+                _logger.LogError("Error searching Audnexus for author ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
         }
@@ -269,17 +268,17 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
             }
             catch (HttpRequestException ex)
             {
-                _logger.LogError(ex, "HTTP error fetching author from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("HTTP error fetching author from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
             catch (TaskCanceledException ex)
             {
-                _logger.LogError(ex, "Request timed out or was canceled fetching author from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("Request timed out or was canceled fetching author from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
             catch (JsonException ex)
             {
-                _logger.LogError(ex, "JSON deserialization error fetching author from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("JSON deserialization error fetching author from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
         }
@@ -323,17 +322,17 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
             }
             catch (HttpRequestException ex)
             {
-                _logger.LogError(ex, "HTTP error fetching chapters from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("HTTP error fetching chapters from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
             catch (TaskCanceledException ex)
             {
-                _logger.LogError(ex, "Request timed out fetching chapters from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("Request timed out fetching chapters from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
             catch (JsonException ex)
             {
-                _logger.LogError(ex, "JSON deserialization error fetching chapters from Audnexus for ASIN {Asin}", LogRedaction.SanitizeText(asin));
+                _logger.LogError("JSON deserialization error fetching chapters from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
         }

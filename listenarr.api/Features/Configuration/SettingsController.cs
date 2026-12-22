@@ -68,7 +68,7 @@ namespace Listenarr.Api.Features.Configuration
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error retrieving application settings");
+                _logger.LogError("Error retrieving application settings ({ExceptionType})", ex.GetType().Name);
                 return StatusCode(500, "Internal server error");
             }
         }
@@ -83,7 +83,9 @@ namespace Listenarr.Api.Features.Configuration
         {
             try
             {
-                _logger.LogDebug("Saving application settings");
+                _logger.LogDebug("Saving application settings: NotificationsEnabled={NotificationsEnabled} WebhookCount={WebhookCount} DiscordEnabled={DiscordEnabled} DiscordTokenPresent={DiscordTokenPresent} AdminPasswordPresent={AdminPasswordPresent}",
+                    settings.EnableNotifications, settings.Webhooks?.Count ?? 0, settings.DiscordBotEnabled,
+                    !string.IsNullOrEmpty(settings.DiscordBotToken), !string.IsNullOrEmpty(settings.AdminPassword));
 
                 if (settings.StalledDownloadTimeoutHours is < 0 or > ApplicationSettings.MaxStalledDownloadTimeoutHours)
                 {
@@ -126,13 +128,12 @@ namespace Listenarr.Api.Features.Configuration
             catch (ApplicationConflictException ex)
             {
                 _logger.LogInformation(
-                    ex,
                     "Application settings save rejected because the client version is stale or missing");
                 return Conflict(new { code = ex.Code, message = ex.SafeDetail });
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error saving application settings");
+                _logger.LogError("Error saving application settings ({ExceptionType})", ex.GetType().Name);
                 return StatusCode(500, new { error = "Failed to save application settings" });
             }
         }
@@ -184,7 +185,7 @@ namespace Listenarr.Api.Features.Configuration
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error retrieving saved Prowlarr import settings");
+                _logger.LogError("Error retrieving saved Prowlarr import settings ({ExceptionType})", ex.GetType().Name);
                 return StatusCode(500, "Internal server error");
             }
         }

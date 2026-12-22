@@ -421,6 +421,7 @@ import {
 import { apiService } from '@/services/api'
 import { useRoute, useRouter } from 'vue-router'
 import { logger } from '@/utils/logger'
+import { getApiDisplayMessage } from '@/services/apiErrors'
 import { errorTracking } from '@/services/errorTracking'
 import { useConfigurationStore } from '@/stores/configuration'
 import { useFilesystemReadinessStore } from '@/stores/filesystemReadiness'
@@ -623,7 +624,7 @@ const toggleDownloadClientFunc = async (client: DownloadClientConfiguration) => 
       component: 'SettingsView',
       operation: 'toggleDownloadClient',
     })
-    const errorMessage = formatApiError(error)
+    const errorMessage = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('Toggle failed', errorMessage)
   }
 }
@@ -671,59 +672,6 @@ const isFormValid = computed(() => {
   return true
 })
 
-const formatApiError = (error: unknown): string => {
-  // Handle axios-style errors
-  const axiosError = error as { response?: { data?: unknown; status?: number } }
-  if (axiosError.response?.data) {
-    const responseData = axiosError.response.data
-    let errorMessage = 'An unknown error occurred'
-
-    if (typeof responseData === 'string') {
-      errorMessage = responseData
-    } else if (responseData && typeof responseData === 'object') {
-      const data = responseData as Record<string, unknown>
-      errorMessage =
-        (data.message as string) || (data.error as string) || JSON.stringify(responseData, null, 2)
-    }
-
-    // Capitalize first letter and ensure it ends with punctuation
-    errorMessage = errorMessage.charAt(0).toUpperCase() + errorMessage.slice(1)
-    if (!errorMessage.match(/[.!?]$/)) {
-      errorMessage += '.'
-    }
-
-    return errorMessage
-  }
-
-  // Handle native fetch errors (from ApiService)
-  const fetchError = error as Error & { status?: number; body?: string }
-  if (fetchError.body) {
-    try {
-      const parsedBody = JSON.parse(fetchError.body)
-      if (parsedBody && typeof parsedBody === 'object') {
-        const data = parsedBody as Record<string, unknown>
-        let errorMessage =
-          (data.message as string) || (data.error as string) || JSON.stringify(parsedBody, null, 2)
-
-        // Capitalize first letter and ensure it ends with punctuation
-        errorMessage = errorMessage.charAt(0).toUpperCase() + errorMessage.slice(1)
-        if (!errorMessage.match(/[.!?]$/)) {
-          errorMessage += '.'
-        }
-
-        return errorMessage
-      }
-      return fetchError.body
-    } catch {
-      return fetchError.body
-    }
-  }
-
-  // Fallback for other error types
-  const errorMessage = error instanceof Error ? error.message : String(error)
-  return errorMessage.charAt(0).toUpperCase() + errorMessage.slice(1)
-}
-
 const closeApiForm = () => {
   showApiForm.value = false
   editingApi.value = null
@@ -756,7 +704,7 @@ const executeDeleteApi = async (id?: string) => {
       component: 'SettingsView',
       operation: 'deleteApiConfig',
     })
-    const errorMessage = formatApiError(error)
+    const errorMessage = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('API delete failed', errorMessage)
   } finally {
     apiToDelete.value = null
@@ -799,7 +747,7 @@ const saveApiConfig = async () => {
       component: 'SettingsView',
       operation: 'saveMetadataSource',
     })
-    const errorMessage = formatApiError(error)
+    const errorMessage = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('Save failed', errorMessage)
   }
 }
@@ -893,10 +841,7 @@ const saveSettings = async () => {
         const status = (err as { status?: number } | null)?.status
         const isValidationRefusal = typeof status === 'number' && status >= 400 && status < 500
         if (isValidationRefusal) {
-          const message =
-            err instanceof Error && err.message
-              ? err.message
-              : 'Startup configuration refused by the server.'
+          const message = getApiDisplayMessage(err, 'Startup configuration refused by the server.')
           toast.error('Startup config refused', message)
         } else {
           toast.info(
@@ -981,7 +926,7 @@ const saveSettings = async () => {
       settings.value = reloadedSettings
     }
 
-    const errorMessage = formatApiError(error)
+    const errorMessage = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('Save failed', errorMessage)
   }
 }
@@ -994,7 +939,7 @@ const loadAdminUsers = async () => {
       component: 'SettingsView',
       operation: 'loadAdminUsers',
     })
-    const errorMessage = formatApiError(error)
+    const errorMessage = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('Load failed', errorMessage)
   }
 }
@@ -1024,7 +969,7 @@ const checkDiscordBotRunning = async () => {
     } else {
       discordBotStatus.value = 'error'
     }
-    console.debug('checkDiscordBotRunning result:', resp, 'status:', discordBotStatus.value)
+    console.debug('checkDiscordBotRunning status:', discordBotStatus.value)
 
     // If we have an app id and token configured, also validate the token and guild membership
     if (settings.value?.discordApplicationId && settings.value?.discordBotToken) {
@@ -1039,19 +984,19 @@ const checkDiscordBotRunning = async () => {
         } else {
           discordTokenValid.value = false
         }
-        console.debug('checkDiscordToken result:', tokenResp, 'valid:', discordTokenValid.value)
-      } catch (err) {
+        console.debug('checkDiscordToken valid:', discordTokenValid.value)
+      } catch {
         discordTokenValid.value = false
-        console.debug('checkDiscordToken error:', err)
+        console.debug('checkDiscordToken failed')
       }
     }
-  } catch (err) {
+  } catch {
     discordBotStatus.value = 'error'
-    errorTracking.captureException(err as Error, {
+    errorTracking.captureException(new Error('Discord bot status check failed'), {
       component: 'SettingsView',
       operation: 'checkDiscordBotRunning',
     })
-    console.debug('checkDiscordBotRunning error:', err)
+    console.debug('checkDiscordBotRunning failed')
     // don't surface a toast for polling errors to avoid noise
   }
 }
@@ -1075,12 +1020,12 @@ const testDiscordIntegration = async () => {
     } else {
       toast.error('Discord test failed', resp?.message || 'Discord test failed')
     }
-  } catch (err) {
-    errorTracking.captureException(err as Error, {
+  } catch {
+    errorTracking.captureException(new Error('Discord integration test failed'), {
       component: 'SettingsView',
       operation: 'testDiscordIntegration',
     })
-    const errorMessage = formatApiError(err)
+    const errorMessage = 'Unable to test Discord integration'
     toast.error('Test failed', errorMessage)
   } finally {
     testingDiscord.value = false
@@ -1128,7 +1073,7 @@ watch(
   ],
   () => {
     console.debug('Discord test button state check:', {
-      appId: settings.value?.discordApplicationId,
+      applicationIdPresent: !!settings.value?.discordApplicationId,
       tokenSet: !!settings.value?.discordBotToken,
       botStatus: discordBotStatus.value,
       tokenValid: discordTokenValid.value,
@@ -1324,8 +1269,8 @@ async function loadTabContents(tab: string) {
               const firstAdmin = adminUsers.value[0]
               if (firstAdmin) settings.value.adminUsername = firstAdmin.username
             }
-          } catch (e) {
-            logger.debug('Failed to load admin users', e)
+          } catch {
+            logger.debug('Failed to load admin users')
           }
 
           loaded.general = true

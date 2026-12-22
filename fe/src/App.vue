@@ -623,6 +623,7 @@ import { logSessionState, clearAllAuthData } from '@/utils/sessionDebug'
 import { signalRService } from '@/services/signalr'
 import SystemNavHealthBadge from '@/components/system/SystemNavHealthBadge.vue'
 import { isSystemHealthBadgeEnabled } from '@/utils/systemHealthBadge'
+import { diagnosticFailure } from '@/services/diagnosticContext'
 import { normalizeQueueSnapshot } from '@/utils/queueSnapshot'
 import type { QueueItem } from '@/types'
 import { ref as vueRef, ref as vueRef2, reactive } from 'vue'
@@ -1180,7 +1181,10 @@ const reconcileActiveScanStatuses = async () => {
             return
           }
 
-          logger.debug('Unable to reconcile scan job status', { jobId: job.jobId, error })
+          logger.debug('Unable to reconcile scan job status', {
+            jobId: job.jobId,
+            ...diagnosticFailure(error),
+          })
         }
       }),
     )
@@ -1219,7 +1223,7 @@ const syncLibrarySnapshot = async () => {
   try {
     await libraryStore.fetchLibrary()
   } catch (err) {
-    logger.error('Failed to sync library snapshot:', err)
+    logger.error('Failed to sync library snapshot', diagnosticFailure(err))
   }
 }
 
@@ -1297,7 +1301,7 @@ const onSearchInput = async () => {
         suggestions.value = []
       }
     } catch (err) {
-      logger.error('Header search failed', err)
+      logger.error('Header search failed', diagnosticFailure(err))
       suggestions.value = []
     } finally {
       searching.value = false
@@ -1394,7 +1398,7 @@ const refreshAuthPresentationFromStartupConfig = async (force: boolean = false) 
     // Only show the "auth disabled" banner when startup config explicitly says auth is off.
     // Unknown/missing/transient states should not be treated as disabled.
     authEnabled.value = parsedAuthEnabled ?? true
-    logger.debug('Startup config refreshed', { authEnabled: authEnabled.value, cfg, force })
+    logger.debug('Startup config refreshed', { authEnabled: authEnabled.value, force })
   } catch {
     // Avoid false-positive no-auth warning banner when startup config fetch is transiently unavailable.
     authEnabled.value = true
@@ -1427,9 +1431,9 @@ onMounted(async () => {
     // Check if we have valid session/authentication
     const sessionCheck = await apiService.getServiceHealth()
     updateSidebarVersion(sessionCheck)
-    logger.debug('Session verification successful:', sessionCheck)
+    logger.debug('Session verification successful')
   } catch (sessionError) {
-    logger.warn('Session verification failed:', String(sessionError))
+    logger.warn('Session verification failed')
     // If we get 401/403, clear any stale auth state
     const status =
       sessionError && typeof sessionError === 'object' && 'status' in sessionError
@@ -1450,8 +1454,8 @@ onMounted(async () => {
   // session cookie or API key can be applied to the handshake.
   try {
     await signalRService.connect()
-  } catch (e) {
-    logger.debug('SignalR connect after auth failed (will retry):', e)
+  } catch {
+    logger.debug('SignalR connect after auth failed (will retry)')
   }
 
   // Log session state after authentication attempt
@@ -1503,7 +1507,7 @@ onMounted(async () => {
           timestamp: new Date().toISOString(),
         })
       } catch (err) {
-        logger.error('Error handling FilesRemoved payload', err)
+        logger.error('Error handling FilesRemoved payload', diagnosticFailure(err))
       }
     })
 
@@ -1519,7 +1523,7 @@ onMounted(async () => {
         else if (lvl === 'error') toast.error(title, msg, timeout)
         else toast.info(title, msg, timeout)
       } catch (e) {
-        logger.error('Toast dispatch error', e)
+        logger.error('Toast dispatch error', diagnosticFailure(e))
       }
     })
 
@@ -1528,7 +1532,7 @@ onMounted(async () => {
       try {
         pushNotification(notification)
       } catch (e) {
-        logger.error('Notification dispatch error', e)
+        logger.error('Notification dispatch error', diagnosticFailure(e))
       }
     })
 
@@ -1574,7 +1578,7 @@ onMounted(async () => {
           }
         }
       } catch (err) {
-        logger.error('DownloadUpdate notif error', err)
+        logger.error('DownloadUpdate notif error', diagnosticFailure(err))
       }
     })
 
@@ -1583,7 +1587,7 @@ onMounted(async () => {
       const initialQueue = await apiService.getQueue()
       queueItems.value = normalizeQueueSnapshot(initialQueue).items
     } catch (err) {
-      logger.error('Failed to fetch initial queue:', err)
+      logger.error('Failed to fetch initial queue', diagnosticFailure(err))
     }
   } else {
     logger.debug('User not authenticated; skipping protected resource loads')
@@ -1602,7 +1606,7 @@ onMounted(async () => {
       }
     }
   } catch (err) {
-    logger.debug('Fallback queue fetch failed (non-fatal)', err)
+    logger.debug('Fallback queue fetch failed (non-fatal)', diagnosticFailure(err))
   }
 
   logger.info('✅ Real-time updates enabled - Activity badge updates automatically via SignalR!')
@@ -1615,7 +1619,7 @@ onMounted(async () => {
       const health = await apiService.getServiceHealth()
       updateSidebarVersion(health)
     } catch (err) {
-      logger.warn('Failed to fetch version from API:', err)
+      logger.warn('Failed to fetch version from API', diagnosticFailure(err))
     }
   }
 
@@ -1671,8 +1675,8 @@ const logout = async () => {
     logger.debug('Auth logout completed, redirecting to login')
     // Instead of reloading, redirect to login - the router guard will handle authentication
     await router.push({ name: 'login' })
-  } catch (error) {
-    logger.error('Error during logout:', error)
+  } catch {
+    logger.error('Error during logout')
     // Force redirect to login even if logout fails
     await router.push({ name: 'login' })
   }

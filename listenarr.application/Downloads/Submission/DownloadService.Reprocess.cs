@@ -38,7 +38,7 @@ namespace Listenarr.Application.Downloads.Submission
 
         public async Task<string?> ReprocessDownloadAsync(string downloadId)
         {
-            logger.LogInformation("ReprocessDownloadAsync called for {DownloadId}", LogRedaction.SanitizeText(downloadId));
+            logger.LogInformation("ReprocessDownloadAsync called");
 
             var download = await downloadRepository.FindAsync(downloadId);
             if (download == null)

@@ -35,7 +35,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Transmission
             try
             {
                 var sessionPayload = new { method = "session-get", arguments = new { }, tag = 99 };
-                var sessionResp = await rpcClient.InvokeAsync(client, sessionPayload, ct);
+                var sessionResp = await rpcClient.InvokeAsync(client, sessionPayload, ct, diagnosticMethod: "session-get");
                 if (!sessionResp.TryGetProperty("arguments", out var sessionArgs)
                     || !(sessionArgs.TryGetProperty("seedRatioLimited", out var srl) || sessionArgs.TryGetProperty("seed_ratio_limited", out srl))
                     || !(sessionArgs.TryGetProperty("seedRatioLimit", out var srlv) || sessionArgs.TryGetProperty("seed_ratio_limit", out srlv))
@@ -51,7 +51,7 @@ namespace Listenarr.Infrastructure.DownloadClients.Transmission
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                logger.LogDebug(ex, "Failed to fetch Transmission session config for seed limit evaluation, will use conservative defaults");
+                logger.LogDebug("Failed to fetch Transmission session config for seed limit evaluation, will use conservative defaults Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 return null;
             }
 

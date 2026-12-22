@@ -91,7 +91,7 @@ internal static class NzbgetResponseMapper
             RemainingSize = remainingBytes,
             RemainingTime = remainingTime,
             OutputPath = string.Empty,
-            Message = statusRaw ?? "QUEUED",
+            Message = NzbgetFailureMessageMapper.DiagnosticStatus(statusRaw ?? "QUEUED"),
             Progress = progress,
             DownloadSpeed = downloadRate,
             CanBeRemoved = true,
@@ -229,7 +229,7 @@ internal static class NzbgetResponseMapper
             ErrorMessage = isCompleted
                 ? null
                 : isDuplicate ? NzbgetFailureMessageMapper.MapDuplicate(entry) : NzbgetFailureMessageMapper.Map(entry),
-            ClientFailureReason = isCompleted ? null : entry.RawStatus,
+            ClientFailureReason = isCompleted ? null : NzbgetFailureMessageMapper.DiagnosticStatus(entry.RawStatus),
             CanPause = false,
             CanRemove = true,
             RemotePath = isCompleted ? completedPath : diagnosticPath,
@@ -298,7 +298,7 @@ internal static class NzbgetResponseMapper
             RemainingSize = remainingBytes,
             RemainingTime = null,
             OutputPath = outputPath,
-            Message = entry.RawStatus,
+            Message = NzbgetFailureMessageMapper.DiagnosticStatus(entry.RawStatus),
             Progress = progress,
             DownloadSpeed = 0,
             CanBeRemoved = true,

@@ -130,8 +130,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
 
             if (imported)
                 _logger.LogInformation(
-                    "Download {DownloadId} from client {ClientId} was already imported (idempotency check)",
-                    downloadId, clientId);
+                    "Download from client {ClientId} was already imported (idempotency check)", clientId);
 
             return imported;
         }
@@ -187,8 +186,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
                     size is > 0 ? size : null));
 
             _logger.LogInformation(
-                "Recorded Grabbed event for {DownloadId} ({Title}) from client {ClientId}",
-                downloadId, title, clientId);
+                "Recorded Grabbed event from client {ClientId}", clientId);
         }
 
         public async Task RecordDownloadCompleteAsync(string downloadId, string clientId, string title,
@@ -212,8 +210,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
             await AddUnifiedAsync(history);
 
             _logger.LogInformation(
-                "Recorded DownloadCompleted event for {DownloadId} ({Title})",
-                downloadId, title);
+                "Recorded DownloadCompleted event");
         }
 
         public async Task RecordDownloadFailedAsync(string downloadId, string clientId, string title,
@@ -237,8 +234,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
             await AddUnifiedAsync(history);
 
             _logger.LogWarning(
-                "Recorded DownloadFailed event for {DownloadId} ({Title}): {Error}",
-                downloadId, title, errorMessage ?? "No error message");
+                "Recorded DownloadFailed event");
         }
 
         public async Task RecordImportedAsync(string downloadId, string clientId, string title,
@@ -262,8 +258,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
             await AddUnifiedAsync(history, audiobookId);
 
             _logger.LogInformation(
-                "Recorded Imported event for {DownloadId} ({Title}) audiobook {AudiobookId}",
-                downloadId, title, audiobookId);
+                "Recorded Imported event for audiobook {AudiobookId}", audiobookId);
         }
 
         public async Task RecordImportFailedAsync(string downloadId, string clientId, string title,
@@ -287,8 +282,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
             await AddUnifiedAsync(history);
 
             _logger.LogWarning(
-                "Recorded ImportFailed event for {DownloadId} ({Title}): {Error}",
-                downloadId, title, errorMessage ?? "No error message");
+                "Recorded ImportFailed event");
         }
 
         public async Task RecordPausedAsync(string downloadId, string clientId, string title)
@@ -309,7 +303,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
 
             await AddUnifiedAsync(history);
 
-            _logger.LogInformation("Recorded Paused event for {DownloadId} ({Title})", downloadId, title);
+            _logger.LogInformation("Recorded Paused event");
         }
 
         public async Task RecordResumedAsync(string downloadId, string clientId, string title)
@@ -330,7 +324,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
 
             await AddUnifiedAsync(history);
 
-            _logger.LogInformation("Recorded Resumed event for {DownloadId} ({Title})", downloadId, title);
+            _logger.LogInformation("Recorded Resumed event");
         }
 
         public async Task RecordRemovedAsync(string downloadId, string clientId, string title,
@@ -353,9 +347,7 @@ namespace Listenarr.Infrastructure.ActivityHistory.Services
 
             await AddUnifiedAsync(history, audiobookId);
 
-            _logger.LogInformation(
-                "Recorded Removed event for {DownloadId} ({Title}) audiobook {AudiobookId}: {Reason}",
-                downloadId, title, audiobookId, reason ?? "No reason provided");
+            _logger.LogInformation("Recorded Removed event");
         }
 
         public async Task<List<DownloadHistory>> GetHistoryAsync(string downloadId, string clientId)

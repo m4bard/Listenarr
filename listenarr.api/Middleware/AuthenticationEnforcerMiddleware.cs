@@ -36,42 +36,16 @@ namespace Listenarr.Api.Middleware
 
         public async Task InvokeAsync(HttpContext context)
         {
-            var method = context.Request.Method;
             var path = context.Request.Path.Value ?? string.Empty;
             var normalizedApiPath = NormalizeApiVersionedPath(path);
-            _logger?.LogDebug("AuthenticationEnforcer: incoming request {Method} {Path}", method, path);
+            _logger?.LogDebug("AuthenticationEnforcer: incoming request {Method} {Route}", RequestLogDiagnostics.Method(context), RequestLogDiagnostics.Route(context));
 
             var authRequired = _startupConfigService.IsAuthenticationRequired();
 
-            // Log logout requests specifically and include masked principal diagnostics
             if (normalizedApiPath.StartsWith("/api/account/logout", StringComparison.OrdinalIgnoreCase))
             {
-                try
-                {
-                    var authenticated = context.User?.Identity?.IsAuthenticated ?? false;
-                    string? nameMask = null;
-                    int claimsCount = 0;
-                    try
-                    {
-                        claimsCount = context.User?.Claims?.Count() ?? 0;
-                        if (authenticated)
-                        {
-                            var pname = context.User?.Identity?.Name ?? context.User?.FindFirst("sub")?.Value ?? context.User?.FindFirst("name")?.Value;
-                            if (!string.IsNullOrEmpty(pname)) nameMask = pname.Length <= 8 ? pname : pname.Substring(0, 8);
-                        }
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
-                    {
-                        _logger?.LogDebug(ex, "Failed capturing logout principal diagnostics");
-                    }
-
-                    _logger?.LogInformation("Logout request detected - Method: {Method}, Path: {Path}, Authenticated={Authenticated}, PrincipalNameMask={NameMask}, PrincipalClaims={ClaimsCount}",
-                        context.Request.Method, path, authenticated, nameMask, claimsCount);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
-                {
-                    // Nothing is logged here: the call that failed is the logging call itself.
-                }
+                _logger?.LogInformation("Logout request detected: Authenticated={Authenticated}",
+                    context.User?.Identity?.IsAuthenticated == true);
             }
 
             // If endpoint explicitly allows anonymous, skip enforcement
@@ -115,6 +89,13 @@ namespace Listenarr.Api.Middleware
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 await context.Response.WriteAsJsonAsync(new { message = "Authentication required" });
+                return;
+            }
+
+            if (authRequired && context.Request.Path.StartsWithSegments("/hubs/logs", StringComparison.OrdinalIgnoreCase)
+                && !HttpSecurityRequestUtils.IsAuthenticatedAdminOrApiKey(context))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
 

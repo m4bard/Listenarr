@@ -78,7 +78,6 @@ namespace Listenarr.Application.Downloads.Queue
                         .ToList()))
                 .Select(candidate => new OrphanCleanupDecision(
                     candidate.Download,
-                    candidate.ExternalIds,
                     GetCleanupReason(
                         candidate.Download,
                         candidate.ExternalIds,
@@ -111,22 +110,18 @@ namespace Listenarr.Application.Downloads.Queue
                 {
                     missingExternalIdCount++;
                     logger.LogInformation(
-                        "Removing unreconcilable active download {DownloadId} '{Title}' for client {ClientName}: no external client ID is stored, so it cannot be monitored or reconciled",
+                        "Removing unreconcilable active download {DownloadId} for client {ClientName}: no external client ID is stored, so it cannot be monitored or reconciled",
                         download.Id,
-                        download.Title,
                         client.Name);
                     removalReason = "Removed: no external client ID stored, could not be reconciled with client queue";
                 }
                 else
                 {
                     missingFromSnapshotCount++;
-                    var externalId = candidate.ExternalIds.First();
                     logger.LogInformation(
-                        "Removing orphaned download {DownloadId} '{Title}' for client {ClientName}: external id {ExternalId} was not found in live queue snapshot",
+                        "Removing orphaned download {DownloadId} for client {ClientName}: external item was not found in live queue snapshot",
                         download.Id,
-                        download.Title,
-                        client.Name,
-                        externalId);
+                        client.Name);
                     removalReason = "Removed from client, reason unknown";
                 }
 
@@ -148,10 +143,10 @@ namespace Listenarr.Application.Downloads.Queue
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogWarning(
-                        ex,
-                        "Removed orphaned download {DownloadId} for client {ClientName} but could not record the removal in History",
+                        "Removed orphaned download {DownloadId} for client {ClientName} but could not record the removal in History. Failure={Failure}",
                         download.Id,
-                        client.Name);
+                        client.Name,
+                        ExceptionLogDiagnostics.Describe(ex));
                 }
             }
 
@@ -231,7 +226,6 @@ namespace Listenarr.Application.Downloads.Queue
 
         private sealed record OrphanCleanupDecision(
             Download Download,
-            List<string> ExternalIds,
             OrphanCleanupReason? Reason);
     }
 }

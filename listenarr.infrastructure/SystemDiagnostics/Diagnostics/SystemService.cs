@@ -67,7 +67,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error retrieving startup configuration");
+                _logger.LogError("Error retrieving startup configuration. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 return new StartupConfig();
             }
         }
@@ -97,7 +97,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting system info");
+                _logger.LogError("Error getting system info. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 throw;
             }
         }
@@ -146,7 +146,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
                 {
-                    _logger.LogWarning(ex, "Could not load root folders for storage info");
+                    _logger.LogWarning("Could not load root folders for storage info. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                     rootFolders = new List<RootFolder>();
                 }
 
@@ -160,7 +160,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting storage info");
+                _logger.LogError("Error getting storage info. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 throw;
             }
         }
@@ -185,7 +185,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting service health");
+                _logger.LogError("Error getting service health. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 throw;
             }
         }
@@ -200,7 +200,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting download client health");
+                _logger.LogError("Error getting download client health. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 return SystemHealthMapper.BuildDownloadClientHealthError();
             }
         }
@@ -214,7 +214,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting external API health");
+                _logger.LogError("Error getting external API health. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 return SystemHealthMapper.BuildExternalApiHealthError();
             }
         }
@@ -274,7 +274,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting memory info");
+                _logger.LogError("Error getting memory info. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 return new MemoryInfo();
             }
         }
@@ -295,7 +295,7 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error getting CPU info");
+                _logger.LogError("Error getting CPU info. Failure={Failure}", ExceptionLogDiagnostics.Describe(ex));
                 return new CpuInfo
                 {
                     ProcessorCount = Environment.ProcessorCount
@@ -388,12 +388,12 @@ namespace Listenarr.Infrastructure.SystemDiagnostics.Diagnostics
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
-                _logger.LogError(ex, "Error reading log file");
+                _logger.LogError("Error reading log file ({ExceptionType})", ex.GetType().Name);
                 logs.Add(new LogEntry
                 {
                     Timestamp = DateTime.UtcNow,
                     Level = "Error",
-                    Message = $"Failed to read log file: {ex.Message}",
+                    Message = $"Failed to read log file ({ex.GetType().Name})",
                     Source = "System"
                 });
             }

@@ -55,8 +55,12 @@ public partial class TorznabNewznabSearchProvider : IIndexerSearchProvider
         {
             // Build Torznab/Newznab API URL (redact api keys before logging)
             var url = TorznabNewznabRequestBuilder.BuildUrl(indexer, query, category);
-            var redactedUrl = LogRedaction.RedactText(url, LogRedaction.GetSensitiveValuesFromEnvironment().Concat(new[] { indexer.ApiKey ?? string.Empty }));
-            _logger.LogDebug("Indexer API URL: {Url}", redactedUrl);
+            var diagnostic = HttpDiagnosticContext.Create(HttpDiagnosticOperation.IndexerSearch, url, [indexer.ApiKey]);
+            var redactedUrl = diagnostic.Destination;
+            _logger.LogDebug("Indexer search: {Url} IndexerId={IndexerId} Operation=search ApiKeyConfigured={ApiKeyConfigured} Limit=100",
+                redactedUrl, indexer.Id, !string.IsNullOrEmpty(indexer.ApiKey));
+            _logger.LogTrace("Indexer search options: CategoryConfigured={CategoryConfigured} QueryPresent={QueryPresent}",
+                !string.IsNullOrEmpty(category ?? indexer.Categories), !string.IsNullOrEmpty(query));
 
             // Make HTTP request with User-Agent header; each redirect hop is its own gate call
             var version = typeof(TorznabNewznabSearchProvider).Assembly.GetName().Version?.ToString() ?? "0.0.0";
@@ -70,6 +74,7 @@ public partial class TorznabNewznabSearchProvider : IIndexerSearchProvider
                 {
                     var requestMessage = new HttpRequestMessage(HttpMethod.Get, uri);
                     requestMessage.Headers.UserAgent.ParseAdd(userAgent);
+                    diagnostic.Apply(requestMessage);
                     return requestMessage;
                 },
                 new Uri(url),
@@ -124,7 +129,8 @@ public partial class TorznabNewznabSearchProvider : IIndexerSearchProvider
         }
         catch (Exception ex) when (ex is not OutOfMemoryException && ex is not StackOverflowException)
         {
-            _logger.LogError(ex, "Error searching Torznab/Newznab indexer {Name}", indexer.Name);
+            _logger.LogError("Error searching Torznab/Newznab indexer {IndexerId} ({ExceptionType}) Status={StatusCode}",
+                indexer.Id, ex.GetType().Name, (ex as HttpRequestException)?.StatusCode);
             return Failed(indexer, tally.RequestsSent, "error");
         }
     }

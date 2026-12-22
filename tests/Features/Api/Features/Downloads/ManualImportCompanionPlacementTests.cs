@@ -73,6 +73,8 @@ public sealed class ManualImportCompanionPlacementTests : BaseTests
     {
         public string CurrentDirectory => inner.CurrentDirectory;
         public bool FileExists(string path) => inner.FileExists(path);
+        public Stream OpenSharedRead(string path) => inner.OpenSharedRead(path);
+        public Stream CreateTemporaryStream() => inner.CreateTemporaryStream();
         public bool DirectoryExists(string path) => inner.DirectoryExists(path);
         public string? GetParentDirectory(string path) => inner.GetParentDirectory(path);
         public DateTime GetLastWriteTimeUtc(string path) => inner.GetLastWriteTimeUtc(path);

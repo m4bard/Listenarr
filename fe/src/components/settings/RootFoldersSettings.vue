@@ -448,7 +448,7 @@ import DeleteConfirmationModal from '@/components/feedback/DeleteConfirmationMod
 import { useToast } from '@/services/toastService'
 import { errorTracking } from '@/services/errorTracking'
 import { apiService } from '@/services/api'
-import { getApiValidationError } from '@/services/apiErrors'
+import { getApiDisplayMessage, getApiValidationError } from '@/services/apiErrors'
 import { Pill } from '@/components/base'
 import {
   PhFolder,
@@ -570,7 +570,7 @@ const executeDeleteFolder = async () => {
       component: 'RootFoldersSettings',
       operation: 'deleteRootFolder',
     })
-    toast.error('Error', (e as Error)?.message || 'Failed to delete root folder')
+    toast.error('Error', getApiDisplayMessage(e, 'Failed to delete root folder'))
   }
 }
 
@@ -584,7 +584,7 @@ const setDefaultFolder = async (folder: RootFolder) => {
       component: 'RootFoldersSettings',
       operation: 'setDefaultFolder',
     })
-    toast.error('Set default failed', (e as Error)?.message || 'Failed to set default root folder')
+    toast.error('Set default failed', getApiDisplayMessage(e, 'Failed to set default root folder'))
   }
 }
 
@@ -617,7 +617,7 @@ async function executeFolderConfirmation() {
     })
     toast.error(
       'Storage confirmation failed',
-      (e as Error)?.message || 'Failed to confirm the current storage settings',
+      getApiDisplayMessage(e, 'Failed to confirm the current storage settings'),
     )
   }
 }
@@ -676,7 +676,7 @@ async function loadMetadataRepairDetails(
     toast.error(
       'Unable to load path repair',
       getApiValidationError(error)?.message ||
-        (error instanceof Error ? error.message : 'Failed to load path repair details'),
+        getApiDisplayMessage(error, 'Failed to load path repair details'),
     )
   } finally {
     loadingRepairAudiobookId.value = null
@@ -725,7 +725,7 @@ async function removeTrackedRepairFile() {
     toast.error(
       'Unable to remove tracked record',
       getApiValidationError(error)?.message ||
-        (error instanceof Error ? error.message : 'Failed to remove tracked file record'),
+        getApiDisplayMessage(error, 'Failed to remove tracked file record'),
     )
   } finally {
     repairFileToRemove.value = null

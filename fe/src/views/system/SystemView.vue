@@ -244,7 +244,11 @@
             <button class="icon-button" @click="viewFullLogs" title="View Full Logs">
               <PhEye />
             </button>
-            <button class="icon-button" @click="downloadLogs" title="Download Logs">
+            <button
+              class="icon-button"
+              @click="downloadLogs"
+              title="Download Logs (network addresses and recognizable URL credentials are masked; review older entries before sharing)"
+            >
               <PhDownloadSimple />
             </button>
           </div>
@@ -307,6 +311,7 @@ import {
 } from '@/services/api'
 import type { SystemInfo, StorageInfo, ServiceHealth, IndexerHealth } from '@/types'
 import { logger } from '@/utils/logger'
+import { diagnosticFailure } from '@/services/diagnosticContext'
 
 const router = useRouter()
 
@@ -405,8 +410,12 @@ const loadSystemData = async () => {
       })),
     }
   } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Failed to load system data'
-    logger.error('Error loading system data:', err)
+    const failure = diagnosticFailure(err)
+    error.value =
+      failure.statusCode === undefined
+        ? 'Failed to load system data'
+        : `Failed to load system data (HTTP ${failure.statusCode})`
+    logger.error('Error loading system data', failure)
   } finally {
     loading.value = false
   }
