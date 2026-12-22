@@ -75,8 +75,8 @@ namespace Listenarr.Infrastructure.DownloadClients.Qbittorrent
                 using var infoResp = await httpClient.GetAsync($"{baseUrl}/api/v2/torrents/info?hashes={Uri.EscapeDataString(id)}", ct);
                 if (!infoResp.IsSuccessStatusCode)
                 {
-                    var infoBody = await infoResp.Content.ReadAsStringAsync(ct);
-                    _logger.LogWarning("qBittorrent presence check returned {Status}: {Body}", infoResp.StatusCode, LogRedaction.SanitizeText(LogRedaction.RedactText(infoBody, LogRedaction.GetSensitiveValuesFromEnvironment()), 500));
+                    // The body is the client's to write and can echo the torrent identifier, so only the status is logged.
+                    _logger.LogWarning("qBittorrent presence check returned {Status}", infoResp.StatusCode);
                     return false;
                 }
 
@@ -84,13 +84,13 @@ namespace Listenarr.Infrastructure.DownloadClients.Qbittorrent
                 var presence = ParsePresence(infoJson, id);
                 if (presence == TorrentPresence.Unknown)
                 {
-                    _logger.LogWarning("qBittorrent presence check returned an unparseable response for torrent {Id}", LogRedaction.SanitizeText(id));
+                    _logger.LogWarning("qBittorrent presence check returned an unparseable response");
                     return false;
                 }
 
                 if (presence == TorrentPresence.Absent)
                 {
-                    _logger.LogInformation("Torrent {Id} was already absent from qBittorrent; treating it as removed", LogRedaction.SanitizeText(id));
+                    _logger.LogInformation("Torrent was already absent from qBittorrent; treating it as removed");
                     return true;
                 }
 

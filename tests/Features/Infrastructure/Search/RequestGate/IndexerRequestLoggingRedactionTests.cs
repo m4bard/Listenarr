@@ -55,7 +55,9 @@ public sealed class IndexerRequestLoggingRedactionTests : BaseTests
 
         // Then: the missing Location was reached and reported, without the URL query, key or setting
         Assert.Equal(IndexerSearchStatus.Failed, outcome.Status);
-        Assert.Contains(captured, line => line.Contains("did not include a Location header", StringComparison.Ordinal));
+        // The exception message is no longer logged, only its type: the failure is reached when the search error names it.
+        Assert.Contains(captured, line => line.Contains("Error searching Torznab/Newznab indexer", StringComparison.Ordinal)
+            && line.Contains(nameof(HttpRequestException), StringComparison.Ordinal));
         foreach (var secret in new[] { UrlKey, ApiKey, SessionValue })
         {
             Assert.DoesNotContain(captured, line => line.Contains(secret, StringComparison.Ordinal));

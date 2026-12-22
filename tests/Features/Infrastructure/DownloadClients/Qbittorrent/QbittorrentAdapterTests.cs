@@ -1175,7 +1175,7 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Qbittorrent
                 .WithSingleton<ILoggerProvider>(logs)
                 .WithMocks(RecordingLoggerProvider.CaptureEveryLevel));
             var apiMock = _provider.GetRequiredService<QbittorrentApiMock>();
-            apiMock.InfoResponseOverride = QueueWithMalformedMiddleTorrent(readable ? "600" : "\"600\"")
+            apiMock.InfoResponseOverride = QueueWithMalformedMiddleTorrent(readable ? "\"downloading\"" : "123")
                 .Replace("bbbb2222", "https://tracker.example/announce?passkey=" + secret);
             var gateway = (DownloadClientGateway)_provider.GetRequiredService<IDownloadClientGateway>();
             var adapter = (QbittorrentAdapter)gateway.ResolveAdapter(_client);

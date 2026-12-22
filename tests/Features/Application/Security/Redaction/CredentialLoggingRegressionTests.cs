@@ -307,13 +307,42 @@ public sealed class CredentialLoggingRegressionTests : BaseTests
         var logs = new CredentialLogRecorder<NotificationService>();
         using var loginResponse = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") };
         using var deleteResponse = new HttpResponseMessage(success ? HttpStatusCode.OK : HttpStatusCode.BadRequest) { Content = new StringContent(Capability) };
+        var id = "https://tracker.example/announce?passkey=" + Capability;
+        // The stack asks qBittorrent whether the torrent is present before deleting it (login, presence, delete).
+        using var presentResponse = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new[] { new { hash = id } })) };
         using var api = new Listenarr.Tests.Mocks.DownloadClients.CredentialResponseApiMock(request =>
-            Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("login") ? loginResponse : deleteResponse));
+            Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("login") ? loginResponse
+                : request.RequestUri!.AbsolutePath.EndsWith("info") ? presentResponse : deleteResponse));
         using var http = new HttpClient(api);
         var factory = new Mock<IHttpClientFactory>(); factory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(http);
         var workflow = new Listenarr.Infrastructure.DownloadClients.Qbittorrent.QbittorrentRemovalWorkflow(factory.Object, logs, "audit");
-        Assert.Equal(success, await workflow.RemoveAsync(new DownloadClientConfigurationBuilder().Build(), "https://tracker.example/announce?passkey=" + Capability));
+        Assert.Equal(success, await workflow.RemoveAsync(new DownloadClientConfigurationBuilder().Build(), id));
+        Assert.Equal(3, api.GetCallCount());
+        logs.AssertNoCredentials(Capability);
+    }
+
+    [Theory]
+    [InlineData("rejected", false)]
+    [InlineData("unparseable", false)]
+    [InlineData("absent", true)]
+    public async Task QbittorrentRemoval_PresenceCheckOmitsRemoteIdentifierAndResponseBody(string presence, bool removed)
+    {
+        var logs = new CredentialLogRecorder<NotificationService>();
+        using var loginResponse = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Ok.") };
+        using var infoResponse = presence switch
+        {
+            "rejected" => new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(Capability) },
+            "unparseable" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Capability) },
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") },
+        };
+        using var api = new Listenarr.Tests.Mocks.DownloadClients.CredentialResponseApiMock(request =>
+            Task.FromResult(request.RequestUri!.AbsolutePath.EndsWith("login") ? loginResponse : infoResponse));
+        using var http = new HttpClient(api);
+        var factory = new Mock<IHttpClientFactory>(); factory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(http);
+        var workflow = new Listenarr.Infrastructure.DownloadClients.Qbittorrent.QbittorrentRemovalWorkflow(factory.Object, logs, "audit");
+        Assert.Equal(removed, await workflow.RemoveAsync(new DownloadClientConfigurationBuilder().Build(), "https://tracker.example/announce?passkey=" + Capability));
         Assert.Equal(2, api.GetCallCount());
+        Assert.NotEmpty(logs.Lines);
         logs.AssertNoCredentials(Capability);
     }
 

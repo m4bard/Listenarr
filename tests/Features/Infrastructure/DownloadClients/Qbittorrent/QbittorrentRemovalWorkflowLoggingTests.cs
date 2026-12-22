@@ -74,8 +74,8 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Qbittorrent
         }
 
         [Fact]
-        [Trait("Scenario", "A presence-check error body cannot forge a log line")]
-        public async Task RemoveAsync_WhenThePresenceCheckFails_SanitizesTheLoggedResponseBody()
+        [Trait("Scenario", "A presence-check error body is not logged, so it cannot forge a log line")]
+        public async Task RemoveAsync_WhenThePresenceCheckFails_OmitsTheResponseBody()
         {
             // A newline, then a line that reads like a log entry of its own.
             var lines = await LoggedPresenceCheckLinesForBody(
@@ -84,23 +84,22 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Qbittorrent
             var line = Assert.Single(lines);
             Assert.DoesNotContain('\n', line);
             Assert.DoesNotContain('\r', line);
-            Assert.Contains("Download client removed every audiobook file", line, StringComparison.Ordinal);
+            Assert.DoesNotContain("Download client removed every audiobook file", line, StringComparison.Ordinal);
         }
 
         [Fact]
-        [Trait("Scenario", "An oversized presence-check error body is truncated")]
-        public async Task RemoveAsync_WhenThePresenceCheckFailsWithAHugeBody_TruncatesTheLoggedResponseBody()
+        [Trait("Scenario", "An oversized presence-check error body is not logged")]
+        public async Task RemoveAsync_WhenThePresenceCheckFailsWithAHugeBody_OmitsTheResponseBody()
         {
             var lines = await LoggedPresenceCheckLinesForBody(new string('x', 4000));
 
             var line = Assert.Single(lines);
-            Assert.Contains(new string('x', 500) + "...", line, StringComparison.Ordinal);
-            Assert.DoesNotContain(new string('x', 501), line, StringComparison.Ordinal);
+            Assert.DoesNotContain(new string('x', 10), line, StringComparison.Ordinal);
         }
 
         [Fact]
-        [Trait("Scenario", "A delete error body cannot forge a log line or flood the log")]
-        public async Task RemoveAsync_WhenTheDeleteFails_SanitizesAndTruncatesTheLoggedResponseBody()
+        [Trait("Scenario", "A delete error body is not logged, so it cannot forge a log line or flood the log")]
+        public async Task RemoveAsync_WhenTheDeleteFails_OmitsTheResponseBody()
         {
             // The mock's torrent list holds NEWHASH, so removal gets past the presence check to the
             // delete. Its body starts a forged line, then runs far past the cap.
@@ -117,10 +116,8 @@ namespace Listenarr.Tests.Features.Infrastructure.DownloadClients.Qbittorrent
             var line = Assert.Single(lines);
             Assert.DoesNotContain('\n', line);
             Assert.DoesNotContain('\r', line);
-            Assert.Contains("Download client removed every audiobook file", line, StringComparison.Ordinal);
-            // 84 characters of text come first, so a 500 cap keeps 416 of the x's before the marker.
-            Assert.Contains(new string('x', 400) + "...", line, StringComparison.Ordinal);
-            Assert.DoesNotContain(new string('x', 501), line, StringComparison.Ordinal);
+            Assert.DoesNotContain("Download client removed every audiobook file", line, StringComparison.Ordinal);
+            Assert.DoesNotContain(new string('x', 10), line, StringComparison.Ordinal);
         }
 
         private sealed class RemovalLogRecorder : ILoggerProvider

@@ -293,7 +293,7 @@ namespace Listenarr.Tests.Features.Application.Downloads.Submission
             var history = new Mock<IDownloadHistoryService>();
             string? recorded = null;
             history.Setup(h => h.RecordDownloadFailedAsync("fixture", "client", "Book", It.IsAny<string?>()))
-                .Callback<string, string, string, string?>((_, _, _, message) => recorded = message)
+                .Callback<string, string, string, string?, Listenarr.Domain.Downloads.DownloadProtocol?>((_, _, _, message, _) => recorded = message)
                 .Returns(Task.CompletedTask);
             var logs = new CredentialLogRecorder<DownloadService>();
 
