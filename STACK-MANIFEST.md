@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        09bf99da3d60bf7e2d77e88d4878cc8c4ac780f8
-    base short:  09bf99da3
-    patches:     828
-    version:     1.11.6+m4bard.828
+    base:        12a37e805dc7fa2dd19acc4df755d8eb75e23309
+    base short:  12a37e805
+    patches:     834
+    version:     1.11.10+m4bard.834
 
 ## Patches, oldest first
 
@@ -123,7 +123,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     163e737e1  #76   fix(downloads): drop the unused using and the seam-adjacent whitespace
     7ac7b7c3c  #83   feat(activity): sort the queue, and show when an item was added
     9d5c2a761  #86   fix(collection): apply the language preference to library books, not just suggestions
-    3528cf119  #110  fix(import): match blacklisted extensions without regard to case
+    3528cf119  #110  fix(import): match blacklisted extensions without regard to case [replaced by upstream 9ecadb3b3, a contributor's fix for issue #1269 merged as PR #1282]
     dbe603cfc  #112  fix(ui): match System recent-log severity classes to the stylesheet
     104231cfa  #20   fix(search): derive one indexer query title, shared by both search paths [merged upstream as #1019, not carried]
     d79a747cd  #20   fix(search): leave the series out of the indexer query, as Readarr does [merged upstream as #1019, not carried]
@@ -563,9 +563,9 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     e71617b22  #237  refactor(quality): move QualityMatcher's helpers to a partial file
     ff5136542  #237  fix(search): keep refusing a codec the ladder has no rung for, as canary did
     23acc2a0a  #237  stack: #1023 take the head's wording for two scorer comments
-    5ded74d50  #237  fix(notifications): redact discordapp.com and pushbullet:// webhook URLs
-    dc965a756  #237  fix(logging): keep known env-secret masking in SanitizeWebhookUrl
-    cb8701394  #237  test(logging): serialize env-mutating redaction tests
+    5ded74d50  #237  fix(notifications): redact discordapp.com and pushbullet:// webhook URLs [superseded by upstream 12a37e805: same patch-id, carried no longer]
+    dc965a756  #237  fix(logging): keep known env-secret masking in SanitizeWebhookUrl [superseded by upstream 12a37e805: same patch-id, carried no longer]
+    cb8701394  #237  test(logging): serialize env-mutating redaction tests [superseded by upstream 12a37e805: same patch-id, carried no longer]
     4c1fddf7c  #237  stack: #1022 give the hardlink ASIN-tag test a metadata-writing lease on a real publication
     c6ad0b2c7  #237  stack: reconcile the stalled-download timeout tests with the settings controller
     9ae435a5c  #237  stack: reconcile the history-limit settings test with the settings controller
@@ -583,7 +583,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     54d890465  #237  stack: reconcile the detail view spec's signalRService import
     6e8d90bbd  #237  stack: reconcile the download settings spec with the stalled download timeout input
     26cc4416e  #237  stack: reconcile upstream's empty-send download test with the search query plan
-    a0488c05a  #237  stack: reconcile the companion log-sanitization test with the provider it rebuilds
+    a0488c05a  #237  stack: reconcile the companion log-sanitization test with the provider it rebuilds [the stack's partial-path webhook sanitizer is replaced by upstream's, which omits unknown destinations]
     177a881b0  #237  stack: reconcile DownloadMonitorService with the 500-line cap
     b2e338541  #237  stack: reconcile RootFoldersController with the 500-line cap
     f21747f72  #237  stack: reconcile upstream's SQLite-reload refresh test with the stack's UTC read converter
@@ -733,11 +733,11 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     547e0af01  #-    stack: keep MyAnonamouseResponseParser under the 500-line cap after the #1023 merge
     a6b2ac773  #-    stack: merge #1016 (upstream PR head 6abb2bc86)
     f5cfa8302  #-    test(logging): fit #1016's new log tests to the stack's search and ffprobe shape
-    f5fd639ec  #-    test(qbittorrent): pin that a presence-check error body cannot forge or flood the log
-    1e3577190  #-    fix(qbittorrent): sanitize the presence-check error body before logging it
+    f5fd639ec  #-    test(qbittorrent): pin that a presence-check error body cannot forge or flood the log [test now pins that the presence-check body is omitted]
+    1e3577190  #-    fix(qbittorrent): sanitize the presence-check error body before logging it [superseded: the presence-check body is no longer logged]
     d2bd4dcb0  #-    stack-image: count manifest patches along the first parent
-    1418dc287  #-    test(qbittorrent): pin that a delete error body cannot forge or flood the log
-    3ab019b6f  #-    fix(qbittorrent): sanitize the delete error body before logging it
+    1418dc287  #-    test(qbittorrent): pin that a delete error body cannot forge or flood the log [test now pins that the delete body is omitted]
+    3ab019b6f  #-    fix(qbittorrent): sanitize the delete error body before logging it [superseded: upstream logs no delete body at all]
     d653b2eb5  #-    test(manual-import): pin that companion files stay inside the destination boundary
     b0053c1bf  #-    stack: manifest for b635a856c plus 730 patches
     1aa3a30a6  #-    stack: merge v1.8.5-canary
@@ -837,6 +837,12 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     f57685b1f  #-    stack: manifest for afff241c3 plus 825 patches
     efa96a289  #-    Merge upstream canary 09bf99da3 (v1.11.6) into stack
     47f6c30d1  #-    stack: manifest for 09bf99da3 plus 827 patches
+    8653d57a1  #-    fe: disable Search Selected while the library is loading or failed; pin raw-selection scope
+    54071daca  #-    Merge upstream canary 1.11.10 (credential-safe logging) into the stack
+    e9e1d832f  #-    tests: fit upstream's credential logging tests to the stack's constructors
+    ecbc4810f  #-    qbittorrent removal: log no presence-check body or torrent identifier
+    565936201  #-    fe: use upstream's API error message helper in the notification test handlers
+    f606b919f  #-    tests: fit stack logging tests to upstream's credential-safe diagnostics
 
 ## How this stack was built
 
@@ -1097,6 +1103,8 @@ The 1.11.4 refresh merges upstream canary 8ec37641e, which brings the maintainer
 
 The 1.11.5 refresh merges upstream canary afff241c3, whose only content change is the maintainer's rebased copy of #1263 round 4 (merged upstream as the four commits 6a1eb661f to c545f4fc7) plus the version bump. The stack already carried the same content through the dd7660cdf merge, so the two conflicted files (AudiobooksView.vue and its spec) are resolved to the stack's existing form: upstream's plus the stack's own Search Selected, Select All label, grouped view and spec holds. #1263 is now in upstream, so the carry of dd7660cdf is no longer a carried patch, and the history keeps it for the linear count. No migration is added.
 The 1.11.6 refresh merges upstream canary 09bf99da3: six front-end commits by a contributor that guard the library page while the library loads or has failed (the bulk actions and Repair are disabled until it is ready, a single delete rechecks the library state, and the collection page gets the same guard) plus the version bump. Two files conflicted. AudiobooksView.vue: upstream's disabled-while-not-ready form is taken for Repair Selected; the stack's Search Selected button next to it is kept as it was (it still acts on the raw selection and is not disabled by the load guard). CollectionView.spec.ts: the stack's author-page language and series tests and upstream's new load-guard tests were both kept. No backend change, no migration.
+
+The 1.11.10 refresh merges upstream canary 12a37e805 (the v1.11.7 to v1.11.10 canary builds) into the published .828. It brings a contributor's case-insensitive blacklist-extension fix (9ecadb3b3, which fixes issue #1269 and was merged as PR #1282); the stack's #110 equivalent gives way to it, and FileUtils.IsBlacklistedFile is now upstream's form. It also brings upstream's credential-safe logging pass: response bodies, exception messages, external identifiers and webhook destinations are no longer logged. Where the stack had moved or extended the code upstream edited, the same rule is applied to the stack's copy, including the stack-only qBittorrent presence check, which no longer logs its response body or the torrent identifier. The stack's own one-argument SanitizeWebhookUrl is removed, because it shadowed upstream's stronger overload. No migration is added.
 
 The 1.11.6 build .828 adds one front-end patch on top of the published .827: Search Selected is disabled while the library is loading or after a failed refresh, with the same libraryReady guard as Edit, Organize, Repair and Delete Selected. Its scope stays the raw selection, now pinned by a spec that includes selected books the current filter hides. No backend change, no migration.
 
