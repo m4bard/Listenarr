@@ -1957,7 +1957,7 @@ const testScript = async (script: CustomScriptConfiguration) => {
       operation: 'testScript',
     })
     lastScriptTestResults[script.id] = 'fail'
-    toast.error('Test failed', formatApiError(error))
+    toast.error('Test failed', getApiDisplayMessage(error, 'An unknown error occurred'))
   } finally {
     testingScript.value = null
   }
@@ -1982,7 +1982,7 @@ const testExistingScript = async () => {
       operation: 'testExistingScript',
     })
     scriptFormTestSuccess.value = false
-    scriptFormTestMessage.value = formatApiError(error)
+    scriptFormTestMessage.value = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('Test failed', scriptFormTestMessage.value)
   } finally {
     testingScriptForm.value = false
@@ -2308,7 +2308,7 @@ const testEmail = async (email: EmailConfiguration) => {
       operation: 'testEmail',
     })
     lastEmailTestResults[email.id] = 'fail'
-    toast.error('Test failed', formatApiError(error))
+    toast.error('Test failed', getApiDisplayMessage(error, 'An unknown error occurred'))
   } finally {
     testingEmail.value = null
   }
@@ -2333,7 +2333,7 @@ const testExistingEmail = async () => {
       operation: 'testExistingEmail',
     })
     emailFormTestSuccess.value = false
-    emailFormTestMessage.value = formatApiError(error)
+    emailFormTestMessage.value = getApiDisplayMessage(error, 'An unknown error occurred')
     toast.error('Test failed', emailFormTestMessage.value)
   } finally {
     testingEmailForm.value = false
