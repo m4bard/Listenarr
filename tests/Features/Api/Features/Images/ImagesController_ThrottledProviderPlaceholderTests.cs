@@ -153,7 +153,7 @@ public sealed class ImagesController_ThrottledProviderPlaceholderTests : BaseTes
             .ReturnsAsync((string?)null)
             .ReturnsAsync(cachedRelativePath);
         imageCache
-            .Setup(m => m.DownloadAndCacheImageAsync(coverUrl, Identifier, It.IsAny<bool>()))
+            .Setup(m => m.DownloadAndCacheImageAsync(coverUrl, Identifier, false))
             .ReturnsAsync(cachedRelativePath);
 
         // Audible answers with a cover. Audnexus, asked next for a second candidate, pushes
@@ -186,6 +186,6 @@ public sealed class ImagesController_ThrottledProviderPlaceholderTests : BaseTes
         // unwinds the walk, and a cover Audible had already handed over is never downloaded.
         var served = Assert.IsType<PhysicalFileResult>(result);
         Assert.Equal(cachedFullPath, served.FileName);
-        imageCache.Verify(m => m.DownloadAndCacheImageAsync(coverUrl, Identifier, It.IsAny<bool>()), Times.Once);
+        imageCache.Verify(m => m.DownloadAndCacheImageAsync(coverUrl, Identifier, false), Times.Once);
     }
 }
