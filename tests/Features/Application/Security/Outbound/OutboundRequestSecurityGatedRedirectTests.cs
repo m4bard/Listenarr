@@ -19,8 +19,9 @@ namespace Listenarr.Tests.Features.Application.Security.Outbound;
 [Trait("Category", "OutboundRequestSecurity")]
 public sealed class OutboundRequestSecurityGatedRedirectTests : BaseTests
 {
-    // Public IP literals, so the address checks run without a DNS lookup.
-    private static readonly Uri StartUri = new("https://203.0.113.10/start");
+    // Public IP literals, so the address checks run without a DNS lookup. Not the documentation
+    // ranges: the outbound check blocks those (upstream c4764bd8f). Nothing is sent to them.
+    private static readonly Uri StartUri = new("https://93.184.216.34/start");
 
     [Fact]
     public async Task GatedOverload_RedirectToLoopbackAddress_IsBlockedBeforeTheHopIsSent()
@@ -58,7 +59,7 @@ public sealed class OutboundRequestSecurityGatedRedirectTests : BaseTests
         // Given: two redirects, one absolute and one relative, then a final answer
         var sender = new RecordingSender(hop => hop switch
         {
-            0 => Redirect("https://203.0.113.11/one"),
+            0 => Redirect("https://8.8.8.8/one"),
             1 => Redirect("/two"),
             _ => Ok()
         });
@@ -75,9 +76,9 @@ public sealed class OutboundRequestSecurityGatedRedirectTests : BaseTests
 
         Assert.Equal([0, 1, 2], sender.HopIndexes);
         Assert.Equal(
-            [StartUri, new Uri("https://203.0.113.11/one"), new Uri("https://203.0.113.11/two")],
+            [StartUri, new Uri("https://8.8.8.8/one"), new Uri("https://8.8.8.8/two")],
             sender.SentUris);
-        Assert.Equal(new Uri("https://203.0.113.11/two"), finalUri);
+        Assert.Equal(new Uri("https://8.8.8.8/two"), finalUri);
     }
 
     [Fact]
@@ -95,12 +96,12 @@ public sealed class OutboundRequestSecurityGatedRedirectTests : BaseTests
     [Fact]
     public async Task GatedOverload_DeclinedLaterHop_EndsTheLoopWithNoResponse()
     {
-        var sender = new RecordingSender(hop => hop == 0 ? Redirect("https://203.0.113.11/one") : null);
+        var sender = new RecordingSender(hop => hop == 0 ? Redirect("https://8.8.8.8/one") : null);
 
         var (response, finalUri) = await SendAsync(sender);
 
         Assert.Null(response);
-        Assert.Equal(new Uri("https://203.0.113.11/one"), finalUri);
+        Assert.Equal(new Uri("https://8.8.8.8/one"), finalUri);
         Assert.Equal([0, 1], sender.HopIndexes);
     }
 

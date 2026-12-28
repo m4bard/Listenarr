@@ -607,7 +607,7 @@ public class MetadataRefreshServiceTests : BaseTests
 
         var images = new Mock<IImageCacheService>();
         images
-            .Setup(i => i.MoveToLibraryStorageAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .Setup(i => i.MoveToLibraryStorageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()))
             .ReturnsAsync("images/library/cover.jpg");
 
         // One token: the lookup takes it, so the cover download is refused.
@@ -618,7 +618,7 @@ public class MetadataRefreshServiceTests : BaseTests
         Assert.Equal(MetadataRefreshOutcome.Updated, refused.Outcome);
         Assert.Equal(1, tight.RequestsSpent);
         images.Verify(
-            i => i.MoveToLibraryStorageAsync(It.IsAny<string>(), It.IsAny<string>()),
+            i => i.MoveToLibraryStorageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()),
             Times.Never);
 
         // With room for both, the cover goes out and it is counted. A run at sixty an hour that
@@ -629,8 +629,10 @@ public class MetadataRefreshServiceTests : BaseTests
 
         Assert.Equal(MetadataRefreshOutcome.Updated, allowed.Outcome);
         Assert.Equal(2, roomy.RequestsSpent);
+        // The cover comes from the provider's own URL, so the move skips the missing-image
+        // marker, as upstream's rescan move does.
         images.Verify(
-            i => i.MoveToLibraryStorageAsync(It.IsAny<string>(), It.IsAny<string>()),
+            i => i.MoveToLibraryStorageAsync(It.IsAny<string>(), It.IsAny<string>(), false),
             Times.Once);
     }
 
