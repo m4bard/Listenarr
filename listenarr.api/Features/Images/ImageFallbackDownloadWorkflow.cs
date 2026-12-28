@@ -9,6 +9,8 @@
  */
 
 
+using Listenarr.Application.Metadata.Core;
+
 namespace Listenarr.Api.Features.Images
 {
     internal sealed class ImageFallbackDownloadWorkflow
@@ -30,7 +32,9 @@ namespace Listenarr.Api.Features.Images
                 try
                 {
                     _logger.LogDebug("Calling DownloadAndCacheImageAsync for {Identifier}", LogRedaction.SanitizeText(identifier));
-                    var downloaded = await _imageCacheService.DownloadAndCacheImageAsync(urlCandidate, identifier);
+                    // The marker check runs before the provider lookup. A failed candidate must not
+                    // block the remaining candidates in this same lookup, so skip the marker here.
+                    var downloaded = await _imageCacheService.DownloadAndCacheImageAsync(urlCandidate, identifier, honorMissingMarker: false);
                     if (!string.IsNullOrWhiteSpace(downloaded))
                     {
                         _logger.LogInformation("Downloaded metadata image for identifier: {Identifier}", LogRedaction.SanitizeText(identifier));
@@ -47,6 +51,7 @@ namespace Listenarr.Api.Features.Images
                 }
                 catch (Exception ex) when (ImageIdentifierHelper.IsRecoverableImageLookupException(ex))
                 {
+                    MetadataLookupFailureScope.ReportFailure();
                     _logger.LogWarning("Failed to download metadata-driven image for {Identifier} ({ExceptionType})", LogRedaction.SanitizeText(identifier), ex.GetType().Name);
                 }
             }

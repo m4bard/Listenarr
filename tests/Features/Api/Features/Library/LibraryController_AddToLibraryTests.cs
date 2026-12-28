@@ -37,12 +37,13 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         public override async Task InitializeAsync()
         {
             imageCacheServiceMock
-                .Setup(m => m.MoveToLibraryStorageAsync("B000TEST01", null))
+                .Setup(m => m.MoveToLibraryStorageAsync("B000TEST01", null, It.IsAny<bool>()))
                 .ReturnsAsync("config/cache/images/library/B000TEST01.jpg");
             imageCacheServiceMock
                 .Setup(m => m.MoveToLibraryStorageAsync(
                     It.Is<string>(value => value.StartsWith("img-", StringComparison.Ordinal)),
-                    null))
+                    null,
+                    It.IsAny<bool>()))
                 .ReturnsAsync("config/cache/images/library/derived.jpg");
             destinationGuardMock
                 .Setup(guard => guard.GetBlockingReasonAsync(
@@ -62,6 +63,8 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         private async Task InitDataAsync()
         {
             tempRoot = FileService.GetTempDirectory("listenarr-test");
+            // Read-only case-sensitivity probing needs an existing entry on filesystems without authoritative flags.
+            await File.WriteAllTextAsync(Path.Join(tempRoot, ".keep"), string.Empty);
 
             await _applicationSettingsRepository.SaveAsync(new ApplicationSettingsBuilder()
                 .WithFolderNamingPattern("{Author}")
@@ -107,7 +110,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Projected addition" },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Projected addition")
+                        .Build(),
                     DestinationPath = Path.Join(tempRoot, "Projected addition")
                 });
 
@@ -137,7 +142,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Projected owner" },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Projected owner")
+                        .Build(),
                     DestinationPath = path
                 });
 
@@ -161,7 +168,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Concurrent owner" },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Concurrent owner")
+                        .Build(),
                     DestinationPath = path
                 });
 
@@ -185,11 +194,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var addTask = _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Globally Coordinated",
-                        Author = "Author"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Globally Coordinated")
+                        .WithAuthor("Author")
+                        .Build(),
                     Monitored = true
                 });
             await Task.Delay(50);
@@ -221,10 +229,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var destination = Path.Join(tempRoot, "Identifierless", "Book");
             LibraryController.AddToLibraryRequest CreateRequest() => new()
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Identifierless Duplicate Probe"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Identifierless Duplicate Probe")
+                    .Build(),
                 DestinationPath = destination,
                 Monitored = true
             };
@@ -271,10 +278,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var destination = Path.Join(tempRoot, "Identifierless", "Production Guard");
             LibraryController.AddToLibraryRequest CreateRequest() => new()
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Identifierless Production Guard"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Identifierless Production Guard")
+                    .Build(),
                 DestinationPath = destination,
                 Monitored = true
             };
@@ -333,12 +339,11 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Different Book",
-                        Asin = "B0DIFFERNT",
-                        Author = "Different Author"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Different Book")
+                        .WithAsin("B0DIFFERNT")
+                        .WithAuthor("Different Author")
+                        .Build(),
                     DestinationPath = destination,
                     Monitored = true
                 });
@@ -394,10 +399,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Distinct Case Book"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Distinct Case Book")
+                        .Build(),
                     DestinationPath = requestedPath,
                     Monitored = true
                 });
@@ -416,10 +420,9 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var controller = _provider.GetRequiredService<LibraryController>();
             LibraryController.AddToLibraryRequest CreateRequest(string destination) => new()
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Identifierless Distinct Destination"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Identifierless Distinct Destination")
+                    .Build(),
                 DestinationPath = destination,
                 Monitored = true
             };
@@ -443,7 +446,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var result = await controller.AddToLibrary(new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata { Title = "Hand-edited ASIN", Asin = asin },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Hand-edited ASIN")
+                    .WithAsin(asin)
+                    .Build(),
                 DestinationPath = Path.Join(tempRoot, "Hand-edited ASIN"),
                 Monitored = true
             });
@@ -463,7 +469,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var result = await controller.AddToLibrary(new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata { Title = $"ASIN '{asin}'", Asin = asin },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle($"ASIN '{asin}'")
+                    .WithAsin(asin)
+                    .Build(),
                 // "ASIN " (empty case) would end with a space, which Windows rejects as a folder name
                 DestinationPath = Path.Join(tempRoot, asin.Length == 0 ? "No ASIN" : $"ASIN {asin}"),
                 Monitored = true
@@ -475,33 +484,29 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         [Fact]
         public async Task AddToLibrary_BlockedAuthorLookupDoesNotBlockUnrelatedFilesystemMutation()
         {
-            using var httpClient = new HttpClient();
-            var audible = new Mock<AudibleService>(
-                httpClient,
-                NullLogger<AudibleService>.Instance);
+            // Given an author lookup that pauses mid-request
             var lookupEntered = new TaskCompletionSource(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             var releaseLookup = new TaskCompletionSource(
                 TaskCreationOptions.RunContinuationsAsynchronously);
-            audible
-                .Setup(service => service.LookupAuthorAsync("Slow Author", "us"))
-                .Returns(async () =>
-                {
-                    lookupEntered.SetResult();
-                    await releaseLookup.Task;
-                    return null;
-                });
             await ReinitializeAsync(builder =>
-                builder.WithSingleton<AudibleService>(audible.Object));
+                builder.WithSingleton<AudibleService>(provider => CreateFixtureBackedAudibleService(
+                    provider,
+                    async (_, call) =>
+                    {
+                        lookupEntered.SetResult();
+                        await releaseLookup.Task;
+                        return await call();
+                    })));
 
+            // When an add waits on that lookup, unrelated filesystem mutation still proceeds
             var addTask = _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Slow Enrichment",
-                        Authors = ["Slow Author"]
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Slow Enrichment")
+                        .WithAuthors("Slow Author")
+                        .Build(),
                     Monitored = true
                 });
             await lookupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -516,6 +521,7 @@ namespace Listenarr.Tests.Features.Api.Features.Library
                 })
                 .WaitAsync(TimeSpan.FromSeconds(5));
 
+            // Then the unrelated mutation completes while the author lookup is blocked
             Assert.True(unrelatedMutationCompleted);
             Assert.False(addTask.IsCompleted);
             releaseLookup.SetResult();
@@ -525,51 +531,51 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         [Fact]
         public async Task AddToLibrary_NullAuthors_UsesUniformEnrichmentPipelineWithoutLookup()
         {
-            using var httpClient = new HttpClient();
-            var audible = new Mock<AudibleService>(
-                MockBehavior.Strict,
-                httpClient,
-                NullLogger<AudibleService>.Instance);
+            // Given an add request with no authors and a fixture-backed provider
+            var lookedUpAuthors = new List<string>();
             await ReinitializeAsync(builder =>
-                builder.WithSingleton<AudibleService>(audible.Object));
+                builder.WithSingleton<AudibleService>(provider => CreateFixtureBackedAudibleService(
+                    provider,
+                    (author, call) =>
+                    {
+                        lookedUpAuthors.Add(author);
+                        return call();
+                    })));
 
+            // When the audiobook is added
             var result = await _provider
                 .GetRequiredService<LibraryController>()
                 .AddToLibrary(new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "No Author Enrichment",
-                        Authors = null
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("No Author Enrichment")
+                        .WithoutAuthors()
+                        .Build(),
                     Monitored = true
                 });
 
+            // Then it commits without an author lookup
             Assert.IsType<OkObjectResult>(result);
             var audiobook = Assert.Single(
                 await _audiobookRepository.GetAllAsync());
             Assert.NotNull(audiobook.AuthorAsins);
             Assert.Empty(audiobook.AuthorAsins);
-            audible.Verify(
-                service => service.LookupAuthorAsync(
-                    It.IsAny<string>(),
-                    It.IsAny<string>()),
-                Times.Never);
+            Assert.Empty(lookedUpAuthors);
         }
 
         [Fact]
         public async Task AddToLibrary_AuthorEnrichment_NormalizesDeduplicatesAndBoundsLookups()
         {
-            using var httpClient = new HttpClient();
-            var audible = new Mock<AudibleService>(
-                httpClient,
-                NullLogger<AudibleService>.Instance);
-            audible.Setup(service => service.LookupAuthorAsync(
-                    It.IsAny<string>(),
-                    "us"))
-                .ReturnsAsync((AuthorLookupItem?)null);
+            // Given a long author list and a fixture-backed provider
+            var lookedUpAuthors = new List<string>();
             await ReinitializeAsync(builder =>
-                builder.WithSingleton<AudibleService>(audible.Object));
+                builder.WithSingleton<AudibleService>(provider => CreateFixtureBackedAudibleService(
+                    provider,
+                    (author, call) =>
+                    {
+                        lookedUpAuthors.Add(author);
+                        return call();
+                    })));
             var authors = new List<string>
             {
                 " ",
@@ -579,31 +585,24 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             authors.AddRange(Enumerable.Range(0, 40)
                 .Select(index => $"Author {index:00}"));
 
+            // When the audiobook is added
             var result = await _provider
                 .GetRequiredService<LibraryController>()
                 .AddToLibrary(new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Bounded Author Enrichment",
-                        Authors = authors
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Bounded Author Enrichment")
+                        .WithAuthors(authors)
+                        .Build(),
                     Monitored = true
                 });
 
+            // Then author lookups are normalized, deduplicated, and capped at 32
             Assert.IsType<OkObjectResult>(result);
-            audible.Verify(service => service.LookupAuthorAsync(
-                "Alice Author",
-                "us"), Times.Once);
-            audible.Verify(service => service.LookupAuthorAsync(
-                "alice author",
-                "us"), Times.Never);
-            audible.Verify(service => service.LookupAuthorAsync(
-                It.IsAny<string>(),
-                "us"), Times.Exactly(32));
-            audible.Verify(service => service.LookupAuthorAsync(
-                "Author 31",
-                "us"), Times.Never);
+            Assert.Equal(32, lookedUpAuthors.Count);
+            Assert.Equal(1, lookedUpAuthors.Count(author => author == "Alice Author"));
+            Assert.DoesNotContain("alice author", lookedUpAuthors);
+            Assert.DoesNotContain("Author 31", lookedUpAuthors);
         }
 
         [Fact]
@@ -627,11 +626,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
                 var addTask = _provider.GetRequiredService<LibraryController>().AddToLibrary(
                     new LibraryController.AddToLibraryRequest
                     {
-                        Metadata = new AudibleBookMetadata
-                        {
-                            Title = "Cancelled Commit",
-                            Authors = []
-                        },
+                        Metadata = new AudibleBookMetadataBuilder()
+                            .WithTitle("Cancelled Commit")
+                            .WithAuthors()
+                            .Build(),
                         Monitored = true
                     },
                     cancellation.Token);
@@ -668,7 +666,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Bazaar", Authors = ["Stephen King"] },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Bazaar")
+                        .WithAuthors("Stephen King")
+                        .Build(),
                     Monitored = monitored,
                     AutoSearch = autoSearch
                 });
@@ -700,7 +701,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Bazaar", Authors = ["Stephen King"] },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Bazaar")
+                        .WithAuthors("Stephen King")
+                        .Build(),
                     Monitored = false,
                     AutoSearch = true
                 });
@@ -729,11 +733,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Committed Despite Side Effects",
-                        Authors = []
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Committed Despite Side Effects")
+                        .WithAuthors()
+                        .Build(),
                     Monitored = true
                 });
 
@@ -755,10 +758,12 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         [Fact]
         public async Task AddToLibrary_AtomicCommitFailure_PersistsNeitherAudiobookNorHistory()
         {
+            // Given a commit store that fails after image preparation
             imageCacheServiceMock
                 .Setup(service => service.DownloadAndCacheImageAsync(
                     imageUrl1,
-                    "B000TEST01"))
+                    "B000TEST01",
+                    It.IsAny<bool>()))
                 .ReturnsAsync("config/cache/images/temp/B000TEST01.jpg");
             var commitStore = new Mock<ILibraryAddCommitStore>();
             commitStore
@@ -770,31 +775,34 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             await ReinitializeAsync(builder =>
                 builder.WithSingleton<ILibraryAddCommitStore>(commitStore.Object));
 
+            // When the audiobook add commits
             var controller = _provider.GetRequiredService<LibraryController>();
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 controller.AddToLibrary(new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Atomic Commit Failure",
-                        Asin = "B000TEST01",
-                        ImageUrl = imageUrl1,
-                        Authors = []
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Atomic Commit Failure")
+                        .WithAsin("B000TEST01")
+                        .WithImageUrl(imageUrl1)
+                        .WithAuthors()
+                        .Build(),
                     Monitored = true
                 }));
 
+            // Then neither the audiobook nor history is persisted and the temp image is not promoted
             Assert.Empty(await _audiobookRepository.GetAllAsync());
             Assert.Equal(0, await _historyRepository.CountAsync());
             imageCacheServiceMock.Verify(
                 service => service.DownloadAndCacheImageAsync(
                     imageUrl1,
-                    "B000TEST01"),
+                    "B000TEST01",
+                    It.IsAny<bool>()),
                 Times.Once);
             imageCacheServiceMock.Verify(
                 service => service.MoveToLibraryStorageAsync(
                     "B000TEST01",
-                    It.IsAny<string?>()),
+                    It.IsAny<string?>(),
+                    It.IsAny<bool>()),
                 Times.Never);
         }
 
@@ -805,11 +813,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Legacy Title",
-                    Author = "Legacy Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Legacy Title")
+                    .WithAuthor("Legacy Author")
+                    .Build(),
                 Monitored = true
             };
 
@@ -829,24 +836,26 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         [Fact]
         public async Task AddToLibrary_RejectsDestinationProtectedByActiveRelocation()
         {
+            // Given a destination guard that reports an active relocation
             destinationGuardMock
                 .Setup(guard => guard.GetBlockingReasonAsync(
                     It.IsAny<string>(),
                     It.IsAny<CancellationToken>()))
                 .ReturnsAsync("Destination overlaps an active root folder relocation.");
+            // When the audiobook is added to that destination
             var controller = _provider.GetRequiredService<LibraryController>();
 
             var result = await controller.AddToLibrary(new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Relocation Conflict",
-                    Author = "Blocked Author",
-                    ImageUrl = imageUrl1
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Relocation Conflict")
+                    .WithAuthor("Blocked Author")
+                    .WithImageUrl(imageUrl1)
+                    .Build(),
                 DestinationPath = Path.Join(tempRoot, "Blocked Author", "Relocation Conflict")
             });
 
+            // Then the add is rejected without promotion or storage
             var badRequest = Assert.IsType<BadRequestObjectResult>(result);
             Assert.Contains("active root folder relocation", badRequest.Value?.ToString() ?? string.Empty);
             Assert.DoesNotContain(
@@ -855,7 +864,8 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             imageCacheServiceMock.Verify(
                 service => service.MoveToLibraryStorageAsync(
                     It.IsAny<string>(),
-                    It.IsAny<string?>()),
+                    It.IsAny<string?>(),
+                    It.IsAny<bool>()),
                 Times.Never);
         }
 
@@ -872,11 +882,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Book: The Ending.",
-                    Author = "CON"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Book: The Ending.")
+                    .WithAuthor("CON")
+                    .Build(),
                 Monitored = true
             };
 
@@ -895,21 +904,20 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Editable Title",
-                    Subtitle = "Editable Subtitle",
-                    Authors = new List<string> { "Edited Author" },
-                    Narrators = new List<string> { "Edited Narrator" },
-                    Publisher = "Edited Publisher",
-                    Language = "english",
-                    Runtime = 615,
-                    Edition = "Collector's Edition",
-                    Version = "Audible Version",
-                    Asin = "B00EDIT123",
-                    Isbn = new List<string> { "9781234567890" },
-                    OpenLibraryId = "OL12345M"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Editable Title")
+                    .WithSubtitle("Editable Subtitle")
+                    .WithAuthors("Edited Author")
+                    .WithNarrators("Edited Narrator")
+                    .WithPublisher("Edited Publisher")
+                    .WithLanguage("english")
+                    .WithRuntime(615)
+                    .WithEdition("Collector's Edition")
+                    .WithVersion("Audible Version")
+                    .WithAsin("B00EDIT123")
+                    .WithIsbn("9781234567890")
+                    .WithOpenLibraryId("OL12345M")
+                    .Build(),
                 Monitored = true
             };
 
@@ -945,13 +953,12 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Region Title",
-                    Authors = new List<string> { "Region Author" },
-                    Asin = "B00REGION1",
-                    Region = "de"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Region Title")
+                    .WithAuthors("Region Author")
+                    .WithAsin("B00REGION1")
+                    .WithRegion("de")
+                    .Build(),
                 Monitored = true
             };
 
@@ -971,6 +978,7 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         [Fact]
         public async Task AddToLibrary_WithAsin_MovesImageToLibraryStorage()
         {
+            // Given an add request with an ASIN and cover image
             var asin = "B000TEST01";
 
             // Configuration service providing an OutputPath root
@@ -980,32 +988,32 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Move Test",
-                    Author = "A Uthor",
-                    Asin = "B000TEST01",
-                    ImageUrl = imageUrl1
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Move Test")
+                    .WithAuthor("A Uthor")
+                    .WithAsin("B000TEST01")
+                    .WithImageUrl(imageUrl1)
+                    .Build(),
                 Monitored = true
             };
 
-            // Act
+            // When the audiobook is added
             var actionResult = await controller.AddToLibrary(request);
 
-            // Assert
+            // Then the image is downloaded and moved to library storage
             Assert.IsType<OkObjectResult>(actionResult);
 
             var stored = (await _audiobookRepository.GetAllAsync()).First();
             Assert.NotNull(stored);
             Assert.Equal($"/config/cache/images/library/B000TEST01.jpg", stored.ImageUrl);
-            imageCacheServiceMock.Verify(m => m.DownloadAndCacheImageAsync(imageUrl1, asin), Times.Once);
-            imageCacheServiceMock.Verify(m => m.MoveToLibraryStorageAsync(asin, null), Times.Once);
+            imageCacheServiceMock.Verify(m => m.DownloadAndCacheImageAsync(imageUrl1, asin, It.IsAny<bool>()), Times.Once);
+            imageCacheServiceMock.Verify(m => m.MoveToLibraryStorageAsync(asin, null, It.IsAny<bool>()), Times.Once);
         }
 
         [Fact]
         public async Task AddToLibrary_WithoutAsin_UsesDerivedKey_AndMovesImageToLibraryStorage()
         {
+            // Given an add request without an ASIN but with a cover image
             // Configuration service providing an OutputPath root
             var tempRoot = FileService.GetTempDirectory("listenarr-test");
 
@@ -1013,19 +1021,18 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Derived Test",
-                    Author = "Some Author",
-                    ImageUrl = imageUrl2
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Derived Test")
+                    .WithAuthor("Some Author")
+                    .WithImageUrl(imageUrl2)
+                    .Build(),
                 Monitored = true
             };
 
-            // Act
+            // When the audiobook is added
             var actionResult = await controller.AddToLibrary(request);
 
-            // Assert
+            // Then the image uses a derived key and moves to library storage
             Assert.IsType<OkObjectResult>(actionResult);
 
             var stored = (await _audiobookRepository.GetAllAsync()).First();
@@ -1034,40 +1041,44 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             imageCacheServiceMock.Verify(
                 m => m.DownloadAndCacheImageAsync(
                     imageUrl2,
-                    It.Is<string>(value => value.StartsWith("img-", StringComparison.Ordinal))),
+                    It.Is<string>(value => value.StartsWith("img-", StringComparison.Ordinal)),
+                    It.IsAny<bool>()),
                 Times.Once);
             imageCacheServiceMock.Verify(
                 m => m.MoveToLibraryStorageAsync(
                     It.Is<string>(value => value.StartsWith("img-", StringComparison.Ordinal)),
-                    null),
+                    null,
+                    It.IsAny<bool>()),
                 Times.Once);
         }
 
         [Fact]
         public async Task AddToLibrary_ImagePreparationFailure_UsesFallbackAndCommitsHistory()
         {
+            // Given image download fails during preparation
             const string asin = "B0FALLBACK";
             const string imageUrl = "https://example.com/fallback.jpg";
             imageCacheServiceMock
-                .Setup(service => service.DownloadAndCacheImageAsync(imageUrl, asin))
+                .Setup(service => service.DownloadAndCacheImageAsync(imageUrl, asin, It.IsAny<bool>()))
                 .ThrowsAsync(new HttpRequestException("image unavailable"));
             imageCacheServiceMock
-                .Setup(service => service.MoveToLibraryStorageAsync(asin, null))
+                .Setup(service => service.MoveToLibraryStorageAsync(asin, null, It.IsAny<bool>()))
                 .ReturnsAsync((string?)null);
 
+            // When the audiobook is added
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Fallback Image",
-                        Asin = asin,
-                        ImageUrl = imageUrl,
-                        Authors = []
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Fallback Image")
+                        .WithAsin(asin)
+                        .WithImageUrl(imageUrl)
+                        .WithAuthors()
+                        .Build(),
                     Monitored = true
                 });
 
+            // Then the add succeeds with the fallback URL and history
             Assert.IsType<OkObjectResult>(result);
             var audiobook = Assert.Single(await _audiobookRepository.GetAllAsync());
             Assert.Equal(imageUrl, audiobook.ImageUrl);
@@ -1077,41 +1088,43 @@ namespace Listenarr.Tests.Features.Api.Features.Library
         [Fact]
         public async Task AddToLibrary_InvalidDestination_DoesNotStartExternalPreparation()
         {
-            using var httpClient = new HttpClient();
-            var audible = new Mock<AudibleService>(
-                httpClient,
-                NullLogger<AudibleService>.Instance);
+            // Given a destination outside the configured roots and a fixture-backed provider
+            var lookedUpAuthors = new List<string>();
             await ReinitializeAsync(builder =>
-                builder.WithSingleton<AudibleService>(audible.Object));
+                builder.WithSingleton<AudibleService>(provider => CreateFixtureBackedAudibleService(
+                    provider,
+                    (author, call) =>
+                    {
+                        lookedUpAuthors.Add(author);
+                        return call();
+                    })));
             imageCacheServiceMock.Invocations.Clear();
             var outsideRoot = FileService.GetTempDirectory("outside-add-root");
 
+            // When the audiobook is added
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Invalid Destination",
-                        Asin = "B0DESTPATH",
-                        ImageUrl = imageUrl1,
-                        Authors = ["External Author"]
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Invalid Destination")
+                        .WithAsin("B0DESTPATH")
+                        .WithImageUrl(imageUrl1)
+                        .WithAuthors("External Author")
+                        .Build(),
                     DestinationPath = Path.Join(outsideRoot, "Book"),
                     Monitored = true
                 });
 
+            // Then external image and author preparation never starts
             var badRequest = Assert.IsType<BadRequestObjectResult>(result);
             Assert.Equal(StatusCodes.Status400BadRequest, badRequest.StatusCode);
             imageCacheServiceMock.Verify(
                 service => service.DownloadAndCacheImageAsync(
                     It.IsAny<string>(),
-                    It.IsAny<string>()),
-                Times.Never);
-            audible.Verify(
-                service => service.LookupAuthorAsync(
                     It.IsAny<string>(),
-                    It.IsAny<string>()),
+                    It.IsAny<bool>()),
                 Times.Never);
+            Assert.Empty(lookedUpAuthors);
         }
 
         [Fact]
@@ -1129,11 +1142,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Legacy Output Authority",
-                        Author = "Legacy Author"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Legacy Output Authority")
+                        .WithAuthor("Legacy Author")
+                        .Build(),
                     DestinationPath = destination,
                     Monitored = true
                 });
@@ -1151,11 +1163,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var customPath = Path.Join(tempRoot, "custom", "audiobooks", "Author", "Series", "Title");
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Custom Path Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Custom Path Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath  // Custom path provided
             };
@@ -1186,11 +1197,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Valid Destination With Legacy Root",
-                        Author = "Valid Author"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Valid Destination With Legacy Root")
+                        .WithAuthor("Valid Author")
+                        .Build(),
                     Monitored = true,
                     DestinationPath = destination
                 });
@@ -1220,11 +1230,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
                 .GetRequiredService<LibraryController>()
                 .AddToLibrary(new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Settings Independent Service Book",
-                        Author = "Settings Independent"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Settings Independent Service Book")
+                        .WithAuthor("Settings Independent")
+                        .Build(),
                     DestinationPath = serviceDestination,
                     Monitored = true
                 });
@@ -1245,11 +1254,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var fallbackResult = await workflow.AddAsync(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Settings Independent Fallback Book",
-                        Author = "Settings Independent"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Settings Independent Fallback Book")
+                        .WithAuthor("Settings Independent")
+                        .Build(),
                     DestinationPath = fallbackDestination,
                     Monitored = true
                 });
@@ -1290,11 +1298,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await workflow.AddAsync(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Post Commit Notification Failure",
-                        Author = "Post Commit"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Post Commit Notification Failure")
+                        .WithAuthor("Post Commit")
+                        .Build(),
                     DestinationPath = destination,
                     Monitored = true
                 });
@@ -1334,11 +1341,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var result = await workflow.AddAsync(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata
-                    {
-                        Title = "Post Commit History Failure",
-                        Author = "Post Commit"
-                    },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Post Commit History Failure")
+                        .WithAuthor("Post Commit")
+                        .Build(),
                     DestinationPath = destination,
                     Monitored = true
                 });
@@ -1369,11 +1375,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var result = await workflow.AddAsync(new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Fallback Valid Destination",
-                    Author = "Fallback Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Fallback Valid Destination")
+                    .WithAuthor("Fallback Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = destination
             });
@@ -1394,11 +1399,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var customPath = Path.Join(outsideRoot, "Author", "Title");
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Outside Custom Path Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Outside Custom Path Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath
             };
@@ -1427,11 +1431,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var customPath = " " + Path.Join(tempRoot, "custom", "audiobooks", "Author", "Title");
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Leading Space Path Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Leading Space Path Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath
             };
@@ -1458,11 +1461,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var actionResult = await workflow.AddAsync(new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Fallback Leading Space Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Fallback Leading Space Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath
             });
@@ -1482,7 +1484,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var actionResult = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Default Profile Book", Author = "Author" },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Default Profile Book")
+                        .WithAuthor("Author")
+                        .Build(),
                     Monitored = true
                 });
 
@@ -1499,7 +1504,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var actionResult = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "No Profile Book", Author = "Author" },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("No Profile Book")
+                        .WithAuthor("Author")
+                        .Build(),
                     Monitored = true
                 });
 
@@ -1513,7 +1521,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var actionResult = await _provider.GetRequiredService<LibraryController>().AddToLibrary(
                 new LibraryController.AddToLibraryRequest
                 {
-                    Metadata = new AudibleBookMetadata { Title = "Unknown Profile Book", Author = "Author" },
+                    Metadata = new AudibleBookMetadataBuilder()
+                        .WithTitle("Unknown Profile Book")
+                        .WithAuthor("Author")
+                        .Build(),
                     Monitored = true,
                     QualityProfileId = defaultProfile.Id + 999
                 });
@@ -1537,7 +1548,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var actionResult = await workflow.AddAsync(new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata { Title = "Fallback No Profile Book", Author = "Author" },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Fallback No Profile Book")
+                    .WithAuthor("Author")
+                    .Build(),
                 Monitored = true
             });
 
@@ -1562,11 +1576,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var customPath = " " + Path.Join(tempRoot, "custom", "audiobooks", "Author", "Title");
             var request = new LibraryAddOperationRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Leading Space Service Path Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Leading Space Service Path Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath
             };
@@ -1587,11 +1600,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
             var customPath = Path.Join(tempRoot, "Books", parentSegment, "Other");
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Traversal Path Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Traversal Path Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath
             };
@@ -1612,11 +1624,10 @@ namespace Listenarr.Tests.Features.Api.Features.Library
 
             var request = new LibraryController.AddToLibraryRequest
             {
-                Metadata = new AudibleBookMetadata
-                {
-                    Title = "Custom Path Test",
-                    Author = "Custom Author"
-                },
+                Metadata = new AudibleBookMetadataBuilder()
+                    .WithTitle("Custom Path Test")
+                    .WithAuthor("Custom Author")
+                    .Build(),
                 Monitored = true,
                 DestinationPath = customPath  // Custom path provided
             };
@@ -1644,6 +1655,53 @@ namespace Listenarr.Tests.Features.Api.Features.Library
                 db.History.Add(history);
                 await db.SaveChangesAsync(cancellationToken);
             }
+        }
+
+        private static AudibleService CreateFixtureBackedAudibleService(
+            IServiceProvider provider,
+            Func<string, Func<Task<AuthorLookupItem?>>, Task<AuthorLookupItem?>>? aroundLookup = null)
+        {
+            var httpClient = provider
+                .GetRequiredService<IHttpClientFactory>()
+                .CreateClient(typeof(AudibleService).FullName!);
+            var inner = new AudibleService(
+                httpClient,
+                provider.GetRequiredService<ILogger<AudibleService>>());
+            return new TestAudibleService(inner, aroundLookup);
+        }
+
+        private sealed class TestAudibleService : AudibleService
+        {
+            private readonly AudibleService _inner;
+            private readonly Func<string, Func<Task<AuthorLookupItem?>>, Task<AuthorLookupItem?>>? _aroundLookup;
+
+            public TestAudibleService(
+                AudibleService inner,
+                Func<string, Func<Task<AuthorLookupItem?>>, Task<AuthorLookupItem?>>? aroundLookup)
+                : base(new HttpClient(new OfflineHttpMessageHandler()), NullLogger<AudibleService>.Instance)
+            {
+                _inner = inner;
+                _aroundLookup = aroundLookup;
+            }
+
+            public override Task<AuthorLookupItem?> LookupAuthorAsync(string author, string region = "us")
+            {
+                var call = () => _inner.LookupAuthorAsync(author, region);
+                return _aroundLookup == null ? call() : _aroundLookup(author, call);
+            }
+
+            public override Task<AuthorLookupItem?> GetAuthorByAsinAsync(string authorAsin, string region = "us") =>
+                _inner.GetAuthorByAsinAsync(authorAsin, region);
+        }
+
+        private sealed class OfflineHttpMessageHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken) =>
+                Task.FromException<HttpResponseMessage>(
+                    new InvalidOperationException(
+                        "TestAudibleService must delegate provider calls to its fixture-backed inner service."));
         }
     }
 }

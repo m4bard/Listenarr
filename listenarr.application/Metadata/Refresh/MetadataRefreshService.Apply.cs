@@ -288,7 +288,7 @@ public sealed partial class MetadataRefreshService
                     ? "img-" + ComputeShortHash(audiobook.Isbn.First(i => !string.IsNullOrWhiteSpace(i)))
                     : "img-" + ComputeShortHash($"{audiobook.Title}|{audiobook.Authors?.FirstOrDefault()}"));
 
-            var libraryImagePath = await _imageCacheService.MoveToLibraryStorageAsync(imageKey, imageUrl);
+            var libraryImagePath = await _imageCacheService.MoveToLibraryStorageAsync(imageKey, imageUrl, honorMissingMarker: false);
             if (string.IsNullOrWhiteSpace(libraryImagePath))
             {
                 return null;

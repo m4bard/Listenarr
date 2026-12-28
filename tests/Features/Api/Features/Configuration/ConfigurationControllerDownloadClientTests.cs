@@ -17,6 +17,9 @@
  */
 using System.Net;
 using Listenarr.Api.Attributes;
+using Listenarr.Api.Security;
+using Listenarr.Tests.Builders;
+using Listenarr.Tests.Common;
 using Listenarr.Tests.Mocks.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -27,12 +30,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Listenarr.Tests.Features.Api.Features.Configuration
 {
-    public class ConfigurationControllerDownloadClientTests
+    [Trait("Name", "ConfigurationControllerDownloadClientTests")]
+    [Trait("Category", "Configuration")]
+    public class ConfigurationControllerDownloadClientTests : BaseTests
     {
         [Fact]
         public async Task TestDownloadClientConfiguration_RemoteCaller_AllowsPrivateHost_AndRedactsSecrets()
         {
-            // Arrange
+            // Given
             var configurationService = new Mock<IConfigurationService>(MockBehavior.Strict);
             var downloadClientGateway = new Mock<IDownloadClientGateway>(MockBehavior.Strict);
             var logger = NullLogger<DownloadClientController>.Instance;
@@ -88,10 +93,10 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
                 }
             };
 
-            // Act
+            // When
             var actionResult = await controller.TestDownloadClientConfiguration(request);
 
-            // Assert
+            // Then
             var ok = Assert.IsType<OkObjectResult>(actionResult.Result);
             Assert.NotNull(ok.Value);
             var payload = ok.Value!;
@@ -118,7 +123,7 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
         [Fact]
         public async Task TestDownloadClientConfiguration_PrivateNetworkCaller_DoesNotRedactSecrets()
         {
-            // Arrange
+            // Given
             var configurationService = new Mock<IConfigurationService>(MockBehavior.Strict);
             var downloadClientGateway = new Mock<IDownloadClientGateway>(MockBehavior.Strict);
             var logger = NullLogger<DownloadClientController>.Instance;
@@ -171,10 +176,10 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
                 }
             };
 
-            // Act
+            // When
             var actionResult = await controller.TestDownloadClientConfiguration(request);
 
-            // Assert
+            // Then
             var ok = Assert.IsType<OkObjectResult>(actionResult.Result);
             Assert.NotNull(ok.Value);
             var payload = ok.Value!;
@@ -266,6 +271,7 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
         [Fact]
         public async Task ApiKeyManagementFilter_RemoteCaller_WhenAuthenticationDisabled_ReturnsForbidden()
         {
+            // Given
             var httpContext = new DefaultHttpContext();
             httpContext.Connection.RemoteIpAddress = IPAddress.Parse("8.8.8.8");
             var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
@@ -279,6 +285,7 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
             var startupConfigService = Mock.Of<IStartupConfigService>(service =>
                 !service.IsAuthenticationRequired());
 
+            // When
             await new RequireApiKeyManagementAccessFilter(startupConfigService).OnActionExecutionAsync(
                 filterContext,
                 () =>
@@ -287,14 +294,84 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
                     return Task.FromResult(new ActionExecutedContext(actionContext, new List<IFilterMetadata>(), controller: null));
                 });
 
+            // Then
             Assert.False(nextWasCalled);
             var denied = Assert.IsType<ObjectResult>(filterContext.Result);
             Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
         }
 
+        [Theory]
+        [InlineData("100.64.0.1", false)]
+        [InlineData("2001:db8::1", false)]
+        [InlineData("192.168.0.0", true)]
+        [InlineData("10.0.0.0", true)]
+        [InlineData("127.0.0.1", true)]
+        public async Task ApiKeyManagementFilter_TrustsOnlyPrivateOrLoopbackCallers_WhenAuthenticationDisabled(
+            string remoteAddress, bool expectedTrusted)
+        {
+            // Given
+            var httpContext = new DefaultHttpContext();
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(remoteAddress);
+            var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
+            var filterContext = new ActionExecutingContext(
+                actionContext,
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object?>(),
+                controller: null);
+
+            var nextWasCalled = false;
+            var startupConfigService = Mock.Of<IStartupConfigService>(service =>
+                !service.IsAuthenticationRequired());
+
+            // When
+            await new RequireApiKeyManagementAccessFilter(startupConfigService).OnActionExecutionAsync(
+                filterContext,
+                () =>
+                {
+                    nextWasCalled = true;
+                    return Task.FromResult(new ActionExecutedContext(actionContext, new List<IFilterMetadata>(), controller: null));
+                });
+
+            // Then
+            Assert.Equal(expectedTrusted, nextWasCalled);
+            if (expectedTrusted)
+            {
+                Assert.Null(filterContext.Result);
+            }
+            else
+            {
+                var denied = Assert.IsType<ObjectResult>(filterContext.Result);
+                Assert.Equal(StatusCodes.Status403Forbidden, denied.StatusCode);
+            }
+        }
+
+        [Theory]
+        [InlineData("100.64.0.1", true)]
+        [InlineData("0.0.0.0", true)]
+        [InlineData("198.18.0.1", true)]
+        [InlineData("2001:db8::1", true)]
+        [InlineData("192.168.0.0", false)]
+        [InlineData("10.0.0.0", false)]
+        [InlineData("127.0.0.1", false)]
+        [InlineData("::1", false)]
+        public void ShouldRedactSecretsForCaller_UsesInboundCallerTrustBoundary(
+            string remoteAddress, bool expectedRedaction)
+        {
+            // Given
+            var httpContext = new DefaultHttpContext();
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse(remoteAddress);
+
+            // When
+            var shouldRedact = HttpSecurityRequestUtils.ShouldRedactSecretsForCaller(httpContext);
+
+            // Then
+            Assert.Equal(expectedRedaction, shouldRedact);
+        }
+
         [Fact]
         public async Task GetApiKey_PrivateNetworkCaller_WhenAuthenticationDisabled_ReturnsApiKey()
         {
+            // Given
             var configurationService = new Mock<IConfigurationService>(MockBehavior.Strict);
             var logger = NullLogger<ApiKeyController>.Instance;
             var userService = Mock.Of<IUserService>();
@@ -315,8 +392,10 @@ namespace Listenarr.Tests.Features.Api.Features.Configuration
                 .BuildServiceProvider();
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
+            // When
             var actionResult = await controller.GetApiKey();
 
+            // Then
             var ok = Assert.IsType<OkObjectResult>(actionResult.Result);
             Assert.NotNull(ok.Value);
             var apiKeyProp = ok.Value!.GetType().GetProperty("apiKey");

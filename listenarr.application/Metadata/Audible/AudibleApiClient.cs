@@ -111,6 +111,9 @@ namespace Listenarr.Application.Metadata.Audible
                 var response = await _httpClient.SendAsync(request, cts.Token);
                 if (!response.IsSuccessStatusCode)
                 {
+                    // Records a failed lookup for the missing-image marker; 404 and 410 are ignored there.
+                    MetadataLookupFailureScope.ReportFailure(response.StatusCode);
+
                     // One non-success is a positive answer about the record: the provider was
                     // asked and says there is nothing under that identifier. That one becomes
                     // null, which is what every caller above reads as "no such book".
@@ -157,6 +160,7 @@ namespace Listenarr.Application.Metadata.Audible
             }
             catch (TaskCanceledException ex)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 // Rewrapped, not rethrown. TaskCanceledException is an OperationCanceledException,
                 // and every caller between here and the refresh run treats one of those as "the
                 // run was asked to stop" rather than "this request did not arrive".
@@ -168,6 +172,7 @@ namespace Listenarr.Application.Metadata.Audible
                 // A refused connection, a name that will not resolve, a status that was not an
                 // answer: none of them is evidence about the book, and all of them propagate.
                 // One log line covers the transport faults and the statuses raised above.
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogWarning(ex, "Audible API request failed for URL: {Url}", url);
                 throw;
             }
@@ -179,6 +184,7 @@ namespace Listenarr.Application.Metadata.Audible
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogError(ex, "Error performing Audible API request for URL: {Url}", url);
                 return (AudibleRequestOutcome.Unreachable, null);
             }

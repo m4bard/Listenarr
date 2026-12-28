@@ -22,7 +22,9 @@ using Listenarr.Tests.Common;
 
 namespace Listenarr.Tests.Features.Domain.Utils
 {
-    public class FileUtilsTests
+    [Trait("Name", "FileUtilsTests")]
+    [Trait("Category", "Domain")]
+    public class FileUtilsTests : BaseTests
     {
         [Theory]
         [InlineData("book.m4b", true)]
@@ -191,7 +193,7 @@ namespace Listenarr.Tests.Features.Domain.Utils
         [Trait("Category", "Integration")]
         public void GetUniqueDestinationPath_WriteDeniedByAcl_OnWindows()
         {
-
+            // Given
             var dir = Path.Join(Path.GetTempPath(), "fu-acl-" + Guid.NewGuid());
             Directory.CreateDirectory(dir);
             var desired = Path.Join(dir, "blocked.mp3");
@@ -209,11 +211,17 @@ namespace Listenarr.Tests.Features.Domain.Utils
                 Assert.NotNull(currentUser);
 
                 var rule = new FileSystemAccessRule(currentUser, FileSystemRights.CreateFiles | FileSystemRights.Write, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny);
-                var security = dirInfo.GetAccessControl();
+                // Build a canonical ACL for this fixture instead of modifying the host temp
+                // directory's inherited ACL, which may contain noncanonical entries.
+                var security = new DirectorySecurity();
+                security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+                security.AddAccessRule(new FileSystemAccessRule(currentUser, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None, AccessControlType.Allow));
                 security.AddAccessRule(rule);
                 dirInfo.SetAccessControl(security);
 
-                // Generate unique path
+                // When
                 var result = FileUtils.GetUniqueDestinationPath(desired, File.Exists);
 
                 // Attempt to write to the result path - should throw UnauthorizedAccessException when ACL denies write
@@ -227,6 +235,7 @@ namespace Listenarr.Tests.Features.Domain.Utils
                     threw = true;
                 }
 
+                // Then
                 Assert.True(threw, "Expected UnauthorizedAccessException when writing to path in ACL-denied directory");
             }
             finally

@@ -248,7 +248,8 @@ public class MetadataConverters
                 var cachedPath = await _imageCacheService.GetCachedImagePathAsync(asin);
                 if (!string.IsNullOrWhiteSpace(cachedPath))
                 {
-                    imageUrl = ApiVersionUtils.BuildImagePath(asin, _requestContextAccessor?.Current?.Path);
+                    var cachedImagePath = ApiVersionUtils.BuildImagePath(asin, _requestContextAccessor?.Current?.Path);
+                    imageUrl = _imageCacheService!.AppendCacheVersion(cachedImagePath, cachedPath);
                     _logger.LogInformation("Using cached image for ASIN {Asin}: {ImageUrl}", LogRedaction.SanitizeText(asin), imageUrl);
                 }
                 else
@@ -257,8 +258,11 @@ public class MetadataConverters
                     // and avoid external URL failures. Background download will populate cache.
                     imageUrl = ApiVersionUtils.BuildImagePath(asin, _requestContextAccessor?.Current?.Path);
                     _logger.LogDebug("Mapping to API endpoint for ASIN {Asin} (not yet cached): {ImageUrl}", LogRedaction.SanitizeText(asin), imageUrl);
-                    _logger.LogDebug("Initiating background image cache for ASIN {Asin} with URL: {OriginalUrl}", LogRedaction.SanitizeText(asin), metadata.ImageUrl ?? imageUrl);
-                    _ = _imageCacheService.DownloadAndCacheImageAsync(metadata.ImageUrl ?? imageUrl, asin);
+                    if (!string.IsNullOrWhiteSpace(metadata.ImageUrl))
+                    {
+                        _logger.LogDebug("Initiating background image cache for ASIN {Asin} with URL: {OriginalUrl}", LogRedaction.SanitizeText(asin), metadata.ImageUrl);
+                        _ = _imageCacheService.DownloadAndCacheImageAsync(metadata.ImageUrl, asin, honorMissingMarker: false);
+                    }
                     _logger.LogDebug("Started background image cache for ASIN {Asin}", LogRedaction.SanitizeText(asin));
                 }
             }
@@ -399,7 +403,8 @@ public class MetadataConverters
                 var cachedPath = await _imageCacheService.GetCachedImagePathAsync(asin);
                 if (!string.IsNullOrWhiteSpace(cachedPath))
                 {
-                    imageUrl = ApiVersionUtils.BuildImagePath(asin, _requestContextAccessor?.Current?.Path);
+                    var cachedImagePath = ApiVersionUtils.BuildImagePath(asin, _requestContextAccessor?.Current?.Path);
+                    imageUrl = _imageCacheService!.AppendCacheVersion(cachedImagePath, cachedPath);
                     _logger.LogInformation("Using cached image for ASIN {Asin}: {ImageUrl}", LogRedaction.SanitizeText(asin), imageUrl);
                 }
                 else
@@ -408,8 +413,11 @@ public class MetadataConverters
                     // and avoid external URL failures. Background download will populate cache.
                     imageUrl = ApiVersionUtils.BuildImagePath(asin, _requestContextAccessor?.Current?.Path);
                     _logger.LogDebug("Mapping to API endpoint for ASIN {Asin} (not yet cached): {ImageUrl}", LogRedaction.SanitizeText(asin), imageUrl);
-                    _logger.LogDebug("Initiating background image cache for ASIN {Asin} with URL: {OriginalUrl}", LogRedaction.SanitizeText(asin), metadata.ImageUrl ?? imageUrl);
-                    _ = _imageCacheService.DownloadAndCacheImageAsync(metadata.ImageUrl ?? imageUrl, asin);
+                    if (!string.IsNullOrWhiteSpace(metadata.ImageUrl))
+                    {
+                        _logger.LogDebug("Initiating background image cache for ASIN {Asin} with URL: {OriginalUrl}", LogRedaction.SanitizeText(asin), metadata.ImageUrl);
+                        _ = _imageCacheService.DownloadAndCacheImageAsync(metadata.ImageUrl, asin, honorMissingMarker: false);
+                    }
                     _logger.LogDebug("Started background image cache for ASIN {Asin}", LogRedaction.SanitizeText(asin));
                 }
             }

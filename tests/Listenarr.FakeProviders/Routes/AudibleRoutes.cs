@@ -27,6 +27,7 @@ namespace Listenarr.FakeProviders.Routes;
 /// catalogue, whatever its sort; <c>search-keywords-{keywords}.json</c>: a keyword search (each slugged).</item>
 /// <item><c>contributor-{ID}.json</c>: a contributor record of the catalogue API; an id without a file is a 404.</item>
 /// <item><c>author-screen-{ASIN}.json</c>: the author detail screen of the mobile API.</item>
+/// <item><c>contributor-{ASIN}.json</c>: a contributor record (<c>/1.0/catalog/contributors/{ASIN}</c>).</item>
 /// <item><c>author-page-{name}.html</c>: an author page of the store (<c>/author/{Name}/{ASIN}</c>).</item>
 /// </list>
 /// </summary>
@@ -41,6 +42,8 @@ internal sealed class AudibleRoutes : ProviderRoutes
         (["author=Stephen"], "stephen-king-products.json"),
         (["author=SenLinYu", "products_sort_by=Relevance"], "senlinyu-products.json"),
         (["author=SenLinYu", "products_sort_by=BestSellers"], "empty-products.json"),
+        (["author=Andy Weir", "products_sort_by=Relevance"], "andy-weir-author-products.json"),
+        (["author=Andy Weir", "products_sort_by=BestSellers"], "empty-products.json"),
     ];
 
     public override string Name => "Audible";
@@ -71,6 +74,13 @@ internal sealed class AudibleRoutes : ProviderRoutes
         if (requestUri.AbsolutePath.Equals("/1.0/catalog/products/", StringComparison.OrdinalIgnoreCase))
         {
             return ResolveSearch(requestUri);
+        }
+
+        // /1.0/catalog/contributors/{ASIN}
+        if (segments.Length == 4 && segments[0] == "1.0" && IsEqual(segments[1], "catalog") &&
+            IsEqual(segments[2], "contributors"))
+        {
+            return new FixtureRoute($"contributor-{segments[3].ToUpperInvariant()}.json");
         }
 
         // /1.0/screens/audible-android-author-detail/{ASIN}

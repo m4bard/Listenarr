@@ -16,7 +16,6 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-using Asp.Versioning.ApiExplorer;
 using Listenarr.Api.Middleware;
 namespace Listenarr.Api.Startup;
 
@@ -26,7 +25,6 @@ public static class ListenarrPipeline
         this WebApplication app,
         Action<IEndpointRouteBuilder> mapRealtimeHubs)
     {
-        app.UseListenarrSwaggerUi();
         app.UseMiddleware<RequestTelemetryMiddleware>();
         app.UseListenarrExceptionHandler();
         app.UseForwardedHeaders();
@@ -45,6 +43,10 @@ public static class ListenarrPipeline
         app.UseAuthorization();
         app.MapControllers();
         mapRealtimeHubs(app);
+        // Swagger UI needs the API version descriptions, which include every endpoint
+        // mapped above, so it is registered after MapControllers and the hub maps.
+        app.UseListenarrSwaggerUi();
+        // The stack's fallback serves the rewritten shell and already sends Cache-Control: no-cache.
         app.MapListenarrSpaFallback(spaIndex);
 
         return app;
@@ -57,11 +59,10 @@ public static class ListenarrPipeline
             return;
         }
 
-        var apiVersionDescriptionProvider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
         app.UseSwagger();
         app.UseSwaggerUI(options =>
         {
-            foreach (var description in apiVersionDescriptionProvider.ApiVersionDescriptions)
+            foreach (var description in app.DescribeApiVersions())
             {
                 options.SwaggerEndpoint(
                     $"/swagger/{description.GroupName}/swagger.json",

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Extensions.Http;
 
@@ -66,13 +67,22 @@ internal static class MetadataRegistrationExtensions
         services.AddScoped<IAudioTagWriter, TagLibAudioTagWriter>();
         services.AddScoped<MetadataRescanSelection>();
         services.AddHttpClient<ICoverImageProbe, ImageSharpCoverImageProbe>();
-        services.AddHttpClient<ImageCacheService>()
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        services.AddHttpClient(nameof(ImageCacheService))
+            .ConfigureHttpClient((provider, client) =>
+                client.Timeout = TimeSpan.FromSeconds(
+                    provider.GetRequiredService<IOptions<ExternalRequestOptions>>().Value.TimeoutSeconds))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
-                AutomaticDecompression = System.Net.DecompressionMethods.All
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                UseProxy = false,
+                ConnectCallback = ImageDownloadValidator.ConnectToValidatedAddressAsync
             });
-        services.AddSingleton<IImageCacheService, ImageCacheService>();
+        services.AddSingleton<IImageCacheService>(provider =>
+            new ImageCacheService(
+                provider.GetRequiredService<ILogger<ImageCacheService>>(),
+                provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(ImageCacheService)),
+                provider.GetRequiredService<IApplicationPathService>()));
         return services;
     }
 }

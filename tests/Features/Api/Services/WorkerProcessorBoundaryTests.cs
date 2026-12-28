@@ -52,9 +52,13 @@ namespace Listenarr.Tests.Features.Api.Services
         [Fact]
         public async Task ImageCacheCleanupProcessor_RunCycle_IsReplaySafe()
         {
+            // Given
             var imageCacheService = new Mock<IImageCacheService>();
             imageCacheService
                 .Setup(s => s.ClearTempCacheAsync())
+                .Returns(Task.CompletedTask);
+            imageCacheService
+                .Setup(s => s.ClearExpiredMissingMarkersAsync())
                 .Returns(Task.CompletedTask);
 
             _services.AddSingleton(imageCacheService.Object);
@@ -64,10 +68,13 @@ namespace Listenarr.Tests.Features.Api.Services
                 _provider.GetRequiredService<IServiceScopeFactory>(),
                 _provider.GetRequiredService<ILogger<ImageCacheCleanupProcessor>>());
 
+            // When
             await processor.RunCycleAsync(CancellationToken.None);
             await processor.RunCycleAsync(CancellationToken.None);
 
+            // Then
             imageCacheService.Verify(s => s.ClearTempCacheAsync(), Times.Exactly(2));
+            imageCacheService.Verify(s => s.ClearExpiredMissingMarkersAsync(), Times.Exactly(2));
         }
 
         [Fact]

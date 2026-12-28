@@ -65,6 +65,9 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
 
                 if (!response.IsSuccessStatusCode)
                 {
+                    // Records a failed lookup for the missing-image marker; 404 and 410 are ignored there.
+                    MetadataLookupFailureScope.ReportFailure(response.StatusCode);
+
                     // The same division the Audible client draws, because the walk that calls
                     // both cannot tell which one gave it the null. Only a provider that was
                     // asked and says there is no such record may become null; every other
@@ -114,6 +117,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
                 }
                 catch (JsonException jsonEx)
                 {
+                    MetadataLookupFailureScope.ReportFailure();
                     _logger.LogError("JSON deserialization failed for Audnexus book: Line={Line} Position={Position}", jsonEx.LineNumber, jsonEx.BytePositionInLine);
                     return null;
                 }
@@ -139,6 +143,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
             {
                 // A refused connection, a name that will not resolve, a status that was not an
                 // answer. None of them is evidence about the book.
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogWarning(ex, "Audnexus request failed for ASIN {Asin}", LogRedaction.SanitizeText(asin));
                 throw;
             }
@@ -148,11 +153,13 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
                 // TaskCanceledException is an OperationCanceledException, and callers above read
                 // one of those as "you were asked to stop" rather than "the request did not
                 // arrive".
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogWarning(ex, "Audnexus request timed out for ASIN {Asin}", LogRedaction.SanitizeText(asin));
                 throw new HttpRequestException("The Audnexus request timed out", ex);
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 // Still null, deliberately. What is left here is a payload this service could
                 // not make sense of, which is a property of the record rather than of the
                 // provider, and it will be the same on the next attempt.
@@ -204,6 +211,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
 
                 if (!response.IsSuccessStatusCode)
                 {
+                    MetadataLookupFailureScope.ReportFailure(response.StatusCode);
                     _logger.LogWarning("Audnexus author search returned status code {StatusCode} for query {Query}",
                         response.StatusCode, LogRedaction.SanitizeText(name));
                     return null;
@@ -224,6 +232,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
             }
             catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException && ex is not StackOverflowException)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogError("Error searching Audnexus for author ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
@@ -249,6 +258,7 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
 
                 if (!response.IsSuccessStatusCode)
                 {
+                    MetadataLookupFailureScope.ReportFailure(response.StatusCode);
                     _logger.LogWarning("Audnexus API returned status code {StatusCode} for author ASIN {Asin}",
                         response.StatusCode, LogRedaction.SanitizeText(asin));
                     return null;
@@ -268,16 +278,19 @@ namespace Listenarr.Infrastructure.Metadata.Providers.Audnexus
             }
             catch (HttpRequestException ex)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogError("HTTP error fetching author from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
             catch (TaskCanceledException ex)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogError("Request timed out or was canceled fetching author from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
             catch (JsonException ex)
             {
+                MetadataLookupFailureScope.ReportFailure();
                 _logger.LogError("JSON deserialization error fetching author from Audnexus ({ExceptionType})", ex.GetType().Name);
                 return null;
             }
