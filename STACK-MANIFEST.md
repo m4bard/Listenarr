@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        12a37e805dc7fa2dd19acc4df755d8eb75e23309
-    base short:  12a37e805
-    patches:     836
-    version:     1.11.10+m4bard.836
+    base:        beda13ca6c5880c24ac051849677974f03297b23
+    base short:  beda13ca6
+    patches:     842
+    version:     1.11.15+m4bard.842
 
 ## Patches, oldest first
 
@@ -89,7 +89,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     c4a7ffd45  #47   fix(download-clients): read a stored legacy priority back as Normal
     8da58a890  #47   fix(download-clients): say what Default does per client, and name Force's band
     ce9b21651  #47   fix(download-clients): lower the priority in the addurl path too
-    60a150e01  #44   test(images): assert that a cached image is served, not that something happened
+    60a150e01  #44   test(images): assert that a cached image is served, not that something happened [upstream 8aea07836 and d3c49e772 made the same assertion in 8 of its 9 files, which now read as upstream's]
     d813ad337  #83   feat(library): render the list view when grouping by author or series
     a7718e9cf  #83   fix(library): fetch author covers and remember the mode in the grouped list
     029638b26  #45   fix(qbittorrent): send the four Advanced Settings to the client
@@ -181,7 +181,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     d969296f9  #144  metadata: walk the stalest books on an interval, and let an operator ask
     01637f62f  #144  fe: a Metadata Refresh section in the settings screen
     d87e70e87  #144  metadata: provider 503s answer as a ProblemDetails the filter keeps
-    426c29c19  #151  fix(logging): sanitize ASIN log arguments, rebased onto the metadata-refresh chain
+    426c29c19  #151  fix(logging): sanitize ASIN log arguments, rebased onto the metadata-refresh chain [the two cached-image backfill catches it sanitised are replaced by upstream's image cache workflow, which sanitises the identifier itself]
     a3d3fcb38  #153  Attach download history rows to the audiobook they belong to
     eb0152de3  #153  fix(history): record the protocol a download actually used
     5e493a1fa  #153  fix(history): resolve the protocol for the remaining event types too
@@ -262,7 +262,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     2992f2980  #174  fix(history): keep what a grab knew, and name the download client
     c0c36e785  #174  feat(history): a global History page over the API that already existed
     0416ecdf5  #174  tests(download-service): match RecordDownloadFailedAsync's protocol parameter in the sanitize test
-    56b658736  #209  fix(security): an IPv4 address in its mapped form never matched the private ranges
+    56b658736  #209  fix(security): an IPv4 address in its mapped form never matched the private ranges [upstream f5e090a7f adds the same IPv4-mapped normalisation; the stack's copy and its tests stay]
     57501ad88  #190  fix(myanonamouse): spend the freeleech wedge on the download, not the search
     5e9127f24  #190  feat(indexers): parse the release flags trackers advertise
     01051fa6f  #183  Add a task surface over the periodic workers, with a manual trigger
@@ -845,6 +845,12 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     f606b919f  #-    tests: fit stack logging tests to upstream's credential-safe diagnostics
     68362cc00  #-    stack: manifest for 12a37e805 plus 834 patches
     be5bd1f7d  #-    tests: pin that a Torznab transport failure logs its type, not its message
+    0009b4d21  #-    stack: manifest for 12a37e805 plus 836 patches
+    3afc8a3bb  #-    Merge upstream canary 1.11.15 (image cache persistence, dependency bumps) into the stack
+    c84b3d284  #-    test: fit merged tests to the stack's search contract and upstream's cache workflow
+    d1934cd38  #-    tests: fit stack tests to upstream's marker bypass and documentation-range block
+    ac826a09d  #-    tests: pin that the raising Audible and Audnexus paths record a failed lookup
+    c0afda35a  #-    tests: drop the builder import the download-client fixtures no longer use
 
 ## How this stack was built
 
@@ -1105,6 +1111,8 @@ The 1.11.4 refresh merges upstream canary 8ec37641e, which brings the maintainer
 
 The 1.11.5 refresh merges upstream canary afff241c3, whose only content change is the maintainer's rebased copy of #1263 round 4 (merged upstream as the four commits 6a1eb661f to c545f4fc7) plus the version bump. The stack already carried the same content through the dd7660cdf merge, so the two conflicted files (AudiobooksView.vue and its spec) are resolved to the stack's existing form: upstream's plus the stack's own Search Selected, Select All label, grouped view and spec holds. #1263 is now in upstream, so the carry of dd7660cdf is no longer a carried patch, and the history keeps it for the linear count. No migration is added.
 The 1.11.6 refresh merges upstream canary 09bf99da3: six front-end commits by a contributor that guard the library page while the library loads or has failed (the bulk actions and Repair are disabled until it is ready, a single delete rechecks the library state, and the collection page gets the same guard) plus the version bump. Two files conflicted. AudiobooksView.vue: upstream's disabled-while-not-ready form is taken for Repair Selected; the stack's Search Selected button next to it is kept as it was (it still acts on the raw selection and is not disabled by the load guard). CollectionView.spec.ts: the stack's author-page language and series tests and upstream's new load-guard tests were both kept. No backend change, no migration.
+
+The 1.11.15 refresh merges upstream canary beda13ca6 (the v1.11.11 to v1.11.15 canary builds) into the published .836. It brings upstream's author and series image cache persistence (PR #1324, merged as d8713b6f4): missing-image markers so a known miss is not looked up again, cache-versioned image URLs, and hardened cache promotion. A failed provider lookup is recorded so an outage never writes a missing-image marker; the stack's Audible and Audnexus clients, which rethrow transport and status failures instead of returning null, record the failure on those paths as well. The rescan image move, which the stack lifted into the metadata refresh service, bypasses the marker as upstream's copy does. It also brings upstream's dependency updates (EF Core 10.0.16, Asp.Versioning 10.2.1, vitest 5 and others). MailKit stays pinned for the stack's email notifications. No migration is added.
 
 The 1.11.10 refresh merges upstream canary 12a37e805 (the v1.11.7 to v1.11.10 canary builds) into the published .828. It brings a contributor's case-insensitive blacklist-extension fix (9ecadb3b3, which fixes issue #1269 and was merged as PR #1282); the stack's #110 equivalent gives way to it, and FileUtils.IsBlacklistedFile is now upstream's form. It also brings upstream's credential-safe logging pass: response bodies, exception messages, external identifiers and webhook destinations are no longer logged. Where the stack had moved or extended the code upstream edited, the same rule is applied to the stack's copy, including the stack-only qBittorrent presence check, which no longer logs its response body or the torrent identifier. The stack's own one-argument SanitizeWebhookUrl is removed, because it shadowed upstream's stronger overload. No migration is added.
 
