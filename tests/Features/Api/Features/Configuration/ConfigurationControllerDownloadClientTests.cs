@@ -18,7 +18,6 @@
 using System.Net;
 using Listenarr.Api.Attributes;
 using Listenarr.Api.Security;
-using Listenarr.Tests.Builders;
 using Listenarr.Tests.Common;
 using Listenarr.Tests.Mocks.Hosting;
 using Microsoft.AspNetCore.Http;
