@@ -192,7 +192,7 @@ namespace Listenarr.Tests.Features.Application.Audiobooks.Catalog
             var repository = new AudiobookRepository(context);
             var logger = Mock.Of<ILogger<MetadataController>>();
             var images = new MetadataImageCacheWorkflow(repository, Mock.Of<IImageCacheService>(), logger);
-            var workflow = new MetadataLookupCacheWorkflow(repository, Mock.Of<IImageCacheService>(), images, logger);
+            var workflow = new MetadataLookupCacheWorkflow(repository, images, logger);
 
             await workflow.PersistAuthorLookupAsync(resolved, "Author Two", "us", new MetadataController.AuthorLookupResponse
             {
@@ -231,7 +231,7 @@ namespace Listenarr.Tests.Features.Application.Audiobooks.Catalog
             var repository = new AudiobookRepository(context);
             var logger = Mock.Of<ILogger<MetadataController>>();
             var images = new MetadataImageCacheWorkflow(repository, Mock.Of<IImageCacheService>(), logger);
-            var workflow = new MetadataLookupCacheWorkflow(repository, Mock.Of<IImageCacheService>(), images, logger);
+            var workflow = new MetadataLookupCacheWorkflow(repository, images, logger);
 
             await workflow.PersistAuthorLookupAsync(resolved, "Author One", "us", new MetadataController.AuthorLookupResponse
             {

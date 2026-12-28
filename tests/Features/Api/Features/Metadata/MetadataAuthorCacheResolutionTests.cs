@@ -33,7 +33,7 @@ namespace Listenarr.Tests.Features.Api.Features.Metadata
         {
             var logger = Mock.Of<ILogger<MetadataController>>();
             var images = new MetadataImageCacheWorkflow(repository.Object, imageCache.Object, logger);
-            var lookup = new MetadataLookupCacheWorkflow(repository.Object, imageCache.Object, images, logger);
+            var lookup = new MetadataLookupCacheWorkflow(repository.Object, images, logger);
             return (lookup, images);
         }
 

@@ -704,7 +704,8 @@ namespace Listenarr.Tests.Features.Api.Features.Images
                 List<string>? apiIds = null,
                 SearchSortBy sortBy = SearchSortBy.Seeders,
                 SearchSortDirection sortDirection = SearchSortDirection.Descending,
-                bool isAutomaticSearch = false) =>
+                bool isAutomaticSearch = false,
+                SearchOrigin origin = SearchOrigin.Interactive) =>
                 Task.FromResult(new List<SearchResult>());
 
             public Task<List<MetadataSearchResult>> IntelligentSearchAsync(
@@ -741,8 +742,25 @@ namespace Listenarr.Tests.Features.Api.Features.Images
                 SearchSortBy sortBy = SearchSortBy.Seeders,
                 SearchSortDirection sortDirection = SearchSortDirection.Descending,
                 bool isAutomaticSearch = false,
-                SearchRequest? request = null) =>
+                SearchRequest? request = null,
+                SearchOrigin origin = SearchOrigin.Interactive) =>
                 Task.FromResult(new List<IndexerSearchResult>());
+
+            public Task<IndexerSearchOutcome?> SearchIndexerOutcomeAsync(
+                string apiId,
+                string query,
+                string? category = null,
+                SearchRequest? request = null) =>
+                Task.FromResult<IndexerSearchOutcome?>(null);
+
+            public Task<IndexerSearchReport> SearchIndexersDetailedAsync(
+                string query,
+                IndexerSearchContext context,
+                IReadOnlyCollection<int>? indexerIds,
+                bool isAutomaticSearch,
+                SearchRequest? request,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(new IndexerSearchReport(Array.Empty<IndexerSearchOutcome>()));
         }
 
         private sealed class ConcurrentProviderFailureHandler : HttpMessageHandler
