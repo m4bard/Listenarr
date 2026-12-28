@@ -4,8 +4,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
     base:        beda13ca6c5880c24ac051849677974f03297b23
     base short:  beda13ca6
-    patches:     842
-    version:     1.11.15+m4bard.842
+    patches:     844
+    version:     1.11.15+m4bard.844
 
 ## Patches, oldest first
 
@@ -851,6 +851,8 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     d1934cd38  #-    tests: fit stack tests to upstream's marker bypass and documentation-range block
     ac826a09d  #-    tests: pin that the raising Audible and Audnexus paths record a failed lookup
     c0afda35a  #-    tests: drop the builder import the download-client fixtures no longer use
+    531876b20  #-    stack: manifest for beda13ca6 plus 842 patches
+    05f451db7  #-    tests: cover more of the 172.16/12 private block and pin the marker bypass
 
 ## How this stack was built
 
@@ -1117,6 +1119,8 @@ The 1.11.15 refresh merges upstream canary beda13ca6 (the v1.11.11 to v1.11.15 c
 The 1.11.10 refresh merges upstream canary 12a37e805 (the v1.11.7 to v1.11.10 canary builds) into the published .828. It brings a contributor's case-insensitive blacklist-extension fix (9ecadb3b3, which fixes issue #1269 and was merged as PR #1282); the stack's #110 equivalent gives way to it, and FileUtils.IsBlacklistedFile is now upstream's form. It also brings upstream's credential-safe logging pass: response bodies, exception messages, external identifiers and webhook destinations are no longer logged. Where the stack had moved or extended the code upstream edited, the same rule is applied to the stack's copy, including the stack-only qBittorrent presence check, which no longer logs its response body or the torrent identifier. The stack's own one-argument SanitizeWebhookUrl is removed, because it shadowed upstream's stronger overload. No migration is added.
 
 The 1.11.6 build .828 adds one front-end patch on top of the published .827: Search Selected is disabled while the library is loading or after a failed refresh, with the same libraryReady guard as Edit, Organize, Repair and Delete Selected. Its scope stays the raw selection, now pinned by a spec that includes selected books the current filter hides. No backend change, no migration.
+
+The 1.11.15 refresh ends at its manifest commit, "stack: manifest for beda13ca6 plus 842 patches". One test-only commit follows: more 172.16/12 addresses in the private-address cases, and the two image cache calls in the throttled-provider test pinned to bypass the missing-image marker. No production change, no migration.
 
 ## Known differences from the 1.7.4 stack
 
