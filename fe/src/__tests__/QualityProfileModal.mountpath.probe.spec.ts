@@ -55,7 +55,7 @@ const checkedQualities = () =>
     .map((item) => item.querySelector('.quality-label')?.firstChild?.textContent?.trim() ?? '')
 const click = async (selector: string, index = 0) => {
   const element = document.body.querySelectorAll<HTMLElement>(selector)[index]
-  expect(element, selector).toBeTruthy()
+  expect(element).toBeTruthy()
   element!.click()
   await flushPromises()
 }
@@ -63,7 +63,7 @@ const buttonByText = async (text: string) => {
   const button = Array.from(dialog()!.querySelectorAll('button')).find(
     (candidate) => candidate.textContent?.trim() === text,
   )
-  expect(button, text).toBeTruthy()
+  expect(button).toBeTruthy()
   button!.click()
   await flushPromises()
 }
@@ -129,6 +129,7 @@ describe('profile modal on the paths the app mounts it', () => {
   })
 
   it('QualityProfilesTab', async () => {
+    expect.hasAssertions()
     const Tab = (await import('@/views/settings/QualityProfilesTab.vue')).default
     const wrapper = mount(Tab, {
       attachTo: document.body,
@@ -142,6 +143,7 @@ describe('profile modal on the paths the app mounts it', () => {
   })
 
   it('RouterView > SettingsView > QualityProfilesTab', async () => {
+    expect.hasAssertions()
     const SettingsView = (await import('@/views/SettingsView.vue')).default
     const router = createRouter({
       history: createMemoryHistory(),
@@ -158,7 +160,7 @@ describe('profile modal on the paths the app mounts it', () => {
       const add = Array.from(document.body.querySelectorAll('button')).find((b) =>
         /add.*profile/i.test(`${b.textContent} ${b.title} ${b.getAttribute('aria-label')}`),
       )
-      expect(add, 'header add button').toBeTruthy()
+      expect(add).toBeTruthy()
       add!.click()
       await flushPromises()
     })
