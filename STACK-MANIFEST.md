@@ -2,10 +2,10 @@
 
 This build is NOT a stock release. It is upstream canary plus unmerged patches.
 
-    base:        beda13ca6c5880c24ac051849677974f03297b23
-    base short:  beda13ca6
-    patches:     842
-    version:     1.11.15+m4bard.842
+    base:        16595f55657ffafca54bb0e84e0d82aedfe373d2
+    base short:  16595f556
+    patches:     849
+    version:     1.11.16+m4bard.849
 
 ## Patches, oldest first
 
@@ -805,7 +805,7 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     7ba1335ee  #-    Merge upstream canary 8bd735fe6 (v1.10.14) into stack
     546fbcc19  #-    stack: manifest for 8bd735fe6 plus 794 patches
     3fb6a11e3  #-    Merge upstream canary 4a7084cce (v1.11.0) into stack
-    6eddceeb1  #-    Merge #1018 rebased onto upstream canary 4a7084cce into stack
+    6eddceeb1  #-    Merge #1018 rebased onto upstream canary 4a7084cce into stack [merged upstream as #1018 in 1.11.16; upstream's copy is in the base]
     adf0e36a0  #-    stack: run upstream's Deluge selection test through the protocol-based selector
     179b07441  #-    stack: move the downloads controller's removal helpers into a partial file
     0f4aa8407  #-    stack: manifest for 4a7084cce plus 799 patches
@@ -851,6 +851,13 @@ This build is NOT a stock release. It is upstream canary plus unmerged patches.
     d1934cd38  #-    tests: fit stack tests to upstream's marker bypass and documentation-range block
     ac826a09d  #-    tests: pin that the raising Audible and Audnexus paths record a failed lookup
     c0afda35a  #-    tests: drop the builder import the download-client fixtures no longer use
+    531876b20  #-    stack: manifest for beda13ca6 plus 842 patches
+    98c6f5883  #-    Merge upstream canary 1.11.16 (download pipeline, PR #1018) into the stack
+    7719115ca  #-    test(quality-profiles): pin that upgrades off with a removed cutoff rung counts as met
+    117660e80  #-    fix(search): do not refuse a release on a format guessed from its text
+    0b578ab88  #-    fix(search): let a stated bitrate refine a bare m4b attribute
+    ab5382d6a  #-    Merge #1262's builder commit (995036f20) into the stack
+    e68b11294  #-    test(search): pin that a guessed codec does not refuse a Usenet result either
 
 ## How this stack was built
 
@@ -1111,6 +1118,8 @@ The 1.11.4 refresh merges upstream canary 8ec37641e, which brings the maintainer
 
 The 1.11.5 refresh merges upstream canary afff241c3, whose only content change is the maintainer's rebased copy of #1263 round 4 (merged upstream as the four commits 6a1eb661f to c545f4fc7) plus the version bump. The stack already carried the same content through the dd7660cdf merge, so the two conflicted files (AudiobooksView.vue and its spec) are resolved to the stack's existing form: upstream's plus the stack's own Search Selected, Select All label, grouped view and spec holds. #1263 is now in upstream, so the carry of dd7660cdf is no longer a carried patch, and the history keeps it for the linear count. No migration is added.
 The 1.11.6 refresh merges upstream canary 09bf99da3: six front-end commits by a contributor that guard the library page while the library loads or has failed (the bulk actions and Repair are disabled until it is ready, a single delete rechecks the library state, and the collection page gets the same guard) plus the version bump. Two files conflicted. AudiobooksView.vue: upstream's disabled-while-not-ready form is taken for Repair Selected; the stack's Search Selected button next to it is kept as it was (it still acts on the raw selection and is not disabled by the load guard). CollectionView.spec.ts: the stack's author-page language and series tests and upstream's new load-guard tests were both kept. No backend change, no migration.
+
+The 1.11.16 refresh merges upstream canary 16595f556 into the published .842. Its content is PR #1018, the download pipeline work the stack already carried at a1f1a54c2, now merged upstream from the maintainer's rebase (head 1a063c927). Upstream's copy replaces the stack's wherever the two differed, and the files #1018 touches now differ from upstream only by the stack's other patches. Two behaviours are new: a removed torrent's single file is recovered only when a poll saw a file at the content path, so a torrent recorded before this build without a file list stays blocked; and an import whose audio failed while a companion file was only skipped is retried instead of blocked. The refresh also takes the three newest commits of #1023 (head b35cb0553): a format guessed from a title or description no longer refuses a release, and a bitrate stated in the text refines a bare m4b label. The third, upgrades off with a removed cutoff rung, was already right on this stack, so only its tests are taken. The stack applies the quality gate to Usenet results as well, so the guess is let through there too. #1262 is merged at 995036f20, which adds test builder methods only. No migration is added.
 
 The 1.11.15 refresh merges upstream canary beda13ca6 (the v1.11.11 to v1.11.15 canary builds) into the published .836. It brings upstream's author and series image cache persistence (PR #1324, merged as d8713b6f4): missing-image markers so a known miss is not looked up again, cache-versioned image URLs, and hardened cache promotion. A failed provider lookup is recorded so an outage never writes a missing-image marker; the stack's Audible and Audnexus clients, which rethrow transport and status failures instead of returning null, record the failure on those paths as well. The rescan image move, which the stack lifted into the metadata refresh service, bypasses the marker as upstream's copy does. It also brings upstream's dependency updates (EF Core 10.0.16, Asp.Versioning 10.2.1, vitest 5 and others). MailKit stays pinned for the stack's email notifications. No migration is added.
 
