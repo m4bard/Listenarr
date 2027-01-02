@@ -356,6 +356,26 @@ namespace Listenarr.Tests.Features.Application.Audiobooks.Quality
             Assert.True(torrentScore.IsRejected, "The torrent twin is refused");
         }
 
+        [Theory]
+        [InlineData(IdentityEvidenceOrigin.ReleaseNameDerived, false)]
+        [InlineData(IdentityEvidenceOrigin.ProviderSupplied, true)]
+        public async Task UsenetResult_IsRefusedOnADeclaredCodec_AndNotOnAGuessedOne(IdentityEvidenceOrigin formatOrigin, bool refused)
+        {
+            var service = CreateService();
+            var profile = Profile(
+                new List<QualityDefinition> { new() { Quality = "MP3 64kbps", Allowed = true, Priority = 0 } },
+                new List<string>());
+
+            var usenet = Release("Book", "OPUS 64kbps", "OPUS");
+            usenet.FormatOrigin = formatOrigin;
+            usenet.DownloadType = "nzb";
+            usenet.NzbUrl = "http://indexer.invalid/book.nzb";
+
+            var score = await service.ScoreSearchResult(usenet, profile);
+
+            Assert.Equal(refused, score.IsRejected);
+        }
+
         [Fact]
         public async Task ReleaseThatDeclaresNothingAtAll_IsStillAccepted()
         {
