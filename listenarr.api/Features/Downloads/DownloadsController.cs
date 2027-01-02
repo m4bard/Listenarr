@@ -292,7 +292,7 @@ public partial class DownloadsController : ControllerBase
         // The download must be ImportPending before its job runs, or the processor rejects it as not ready.
         var jobId = await _downloadProcessingJobService.RequeueAsync(current);
 
-        _logger.LogInformation("Requeued blocked import {DownloadId} as job {JobId}", LogRedaction.SanitizeText(id), jobId);
+        _logger.LogInformation("Requeued blocked import as job {JobId}", jobId);
         return Ok(new
         {
             message = "Import retry queued",
