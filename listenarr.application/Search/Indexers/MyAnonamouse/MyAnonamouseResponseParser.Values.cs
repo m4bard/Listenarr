@@ -58,7 +58,7 @@ namespace Listenarr.Application.Search.Indexers.MyAnonamouse
         }
 
         private static bool NamesCodec(string text)
-            => SearchResultAttributeParser.DetectFormatFromTags(text) != "MP3" || text.Contains("mp3", StringComparison.OrdinalIgnoreCase);
+            => SearchResultAttributeParser.GuessFormatFromText(text) != null;
 
         // A format that still reads as the generic MP3 is probed in the description, then the title.
         private static string ProbeGenericFormat(string format, string? description, string title)

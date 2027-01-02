@@ -246,7 +246,7 @@ namespace Listenarr.Application.Search.Indexers.MyAnonamouse
                         var finalFormat = (formatFromField != null && formatFromField != "MP3") ? formatFromField : formatFromTags;
 
                         // The bitrate label follows a codec the tags or filetype named; a codec guessed from
-                        // description/title text below ("Isaac" reads as aac) must not relabel a named MP3.
+                        // description/title text below ("magnum opus" reads as opus) must not relabel a named MP3.
                         // DetectFormatFromTags answers MP3 when nothing is named, so naming is checked apart.
                         var declaredCodec = NamesCodec(tags ?? "") || NamesCodec(rawFormatField) ? finalFormat : null;
 
@@ -317,6 +317,7 @@ namespace Listenarr.Application.Search.Indexers.MyAnonamouse
                             PublishedDate = publishDate?.ToString("o") ?? string.Empty,
                             Quality = finalQuality,
                             Format = finalFormat,
+                            FormatOrigin = finalFormat == declaredCodec ? IdentityEvidenceOrigin.ProviderSupplied : IdentityEvidenceOrigin.ReleaseNameDerived,
                             TorrentUrl = downloadUrl,
                             // Use MyAnonamouse public item page pattern: https://myanonamouse.net/t/{id}
                             ResultUrl = !string.IsNullOrEmpty(id) ? $"https://myanonamouse.net/t/{Uri.EscapeDataString(id)}" : (indexer.Url ?? ""),
